@@ -1,0 +1,102 @@
+
+// ---------- reading LightningStep (read only) ----------
+// Every read uses the signed-in person's own LightningStep login, like their own clicks would.
+// The only POSTs allowed are LightningStep's own list reads below; nothing here can save, change or delete.
+const READ_POSTS = ['/home/census', '/attendance/enrolleddatatable', '/attendance/attendeddatatable', '/dbkeymetrics/censusbydaterange', '/dbadmission/findAdmissions', '/dbadmission/findDischarges'];
+const XH = { 'X-Requested-With': 'XMLHttpRequest' };
+const JH = Object.assign({ Accept: 'application/json' }, XH);
+class SignedOut extends Error { constructor() { super('LightningStep signed you out'); this.signedOut = true; } }
+const SESSION = { csrf: null, user: '', at: 0 };
+const looksSignedOut = (r, t) => /\/auth\/login|\/login\b/.test(r.url || '') || /name="password"/.test(t || '');
+
+async function boot(force) {
+  if (SESSION.csrf && !force && Date.now() - SESSION.at < 20 * 60e3) return SESSION;
+  const r = await fetch('/home', { credentials: 'include', headers: XH }); const h = await r.text();
+  if (looksSignedOut(r, h)) throw new SignedOut();
+  SESSION.csrf = (h.match(/name="csrf-token" content="([^"]+)"/) || [])[1] || null;
+  SESSION.user = (h.match(/current_user_name\s*=\s*['"]([^'"]*)/) || [])[1] || (h.match(/id="currentUserName" value="([^"]*)"/) || [])[1] || '';
+  SESSION.at = Date.now();
+  return SESSION;
+}
+async function getText(u) { const r = await fetch(u, { credentials: 'include', headers: XH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); return t; }
+async function getJ(u) { const r = await fetch(u, { credentials: 'include', headers: JH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); if (!/^\s*[\{\[]/.test(t)) throw new SignedOut(); return JSON.parse(t); }
+async function postJ(u, o) {
+  if (!READ_POSTS.includes(u)) throw new Error('Not a read: ' + u);
+  await boot();
+  const body = new URLSearchParams(Object.assign({ _token: SESSION.csrf }, o)).toString();
+  let r = await fetch(u, { method: 'POST', credentials: 'include', headers: Object.assign({ 'X-CSRF-TOKEN': SESSION.csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, JH), body });
+  if (r.status === 419) { await boot(true); r = await fetch(u, { method: 'POST', credentials: 'include', headers: Object.assign({ 'X-CSRF-TOKEN': SESSION.csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, JH), body: new URLSearchParams(Object.assign({ _token: SESSION.csrf }, o)).toString() }); }
+  const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u); if (!/^\s*[\{\[]/.test(t)) throw new SignedOut();
+  return JSON.parse(t);
+}
+const rowsOf = j => Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : []);
+const CACHE = new Map();
+function cached(key, f) { if (!CACHE.has(key)) CACHE.set(key, f().catch(e => { CACHE.delete(key); throw e; })); return CACHE.get(key); }
+function clearCache() { CACHE.clear(); SESSION.at = 0; }
+async function inPieces(from, to, kind, one) { const parts = await Promise.all(monthPieces(from, to).map(([a, b]) => cached(kind + ':' + a + ':' + b, () => one(a, b)))); return [].concat(...parts); }
+const CROSSHOPE = s => /cross\s*hope/i.test(stripTags(s));
+
+// Attended days: LightningStep's own report 14 (one row per person per day marked attended). Same numbers as the report screen.
+function attendedRows(from, to) {
+  return inPieces(from, to, 'att', async (a, b) => {
+    const q = new URLSearchParams();
+    q.append('filters[0][id]', 'startdate'); q.append('filters[0][val]', a);
+    q.append('filters[1][id]', 'stopdate'); q.append('filters[1][val]', b);
+    q.append('filters[2][id]', 'location_filter'); q.append('filters[2][val][]', LOCATION_ID);
+    q.append('filters[3][id]', 'program_filter'); q.append('filters[3][val]', '0');
+    const h = await getText('/custom_report/getview/' + ATTENDED_REPORT + '/filtered_report?' + q.toString());
+    const d = new DOMParser().parseFromString(h, 'text/html'); const t = d.querySelector('table');
+    if (!t) throw new Error('The Attended Days report came back empty');
+    const head = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim().toLowerCase());
+    const ix = n => head.indexOf(n);
+    const I = { date: ix('date'), last: ix('last name'), first: ix('first name'), mrn: ix('mrn'), program: ix('program'), payor: ix('payor'), location: ix('location'), charged: ix('charged') };
+    if (Object.values(I).some(i => i < 0)) throw new Error('The Attended Days report has different columns now: ' + head.join(', '));
+    return [...t.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.cells].map(x => x.textContent.trim()); return { date: toIso(c[I.date]), name: (c[I.first] + ' ' + c[I.last]).trim(), mrn: c[I.mrn], program: c[I.program], payor: c[I.payor], location: c[I.location], charged: c[I.charged] === '1' }; })
+      .filter(r => r.date && CROSSHOPE(r.location) && !isTestName(r.name) && (r.program === 'PHP' || r.program === 'IOP'));
+  });
+}
+// Census days: LightningStep's census by date range (one row per person per day admitted, weekends included), PHP and IOP
+function censusRows(from, to) {
+  return inPieces(from, to, 'cen', async (a, b) => {
+    const parts = await Promise.all(Object.entries(PROGRAM_IDS).map(async ([prog, id]) => {
+      const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
+      return (j.alldata || []).map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: prog, payor: stripTags(r.payor) }))
+        .filter(r => r.date && !isTestName(r.name)); // member IDs in this feed are dropped here and never kept
+    }));
+    return [].concat(...parts);
+  });
+}
+// Everyone on the census right now (all programs), with payer and authorization dates
+function censusNow() {
+  return cached('now', async () => {
+    const j = await postJ('/home/census', { draw: 1, start: 0, length: 5000 });
+    return rowsOf(j).filter(r => CROSSHOPE(r.location)).map(r => {
+      const cid = (String(r.name || '').match(/client\/index\/(\d+)/) || [])[1] || r.client_id;
+      return { name: fullName(r.name), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0] };
+    }).filter(r => !isTestName(r.name));
+  });
+}
+// One day's PHP/IOP list from the Attendance page: who was on the list and who was marked attended
+function attendanceDay(iso) {
+  return cached('day:' + iso, async () => {
+    const o = { draw: 1, start: 0, length: 3000, location_id: LOCATION_ID, datechosen: iso, service_id: 0 };
+    const [e, a] = await Promise.all([postJ('/attendance/enrolleddatatable', o), postJ('/attendance/attendeddatatable', o)]);
+    const keep = r => ({ name: stripTags(r.name), program: stripTags(r.programname) });
+    const ok = r => (r.program === 'PHP' || r.program === 'IOP') && !isTestName(r.name);
+    return { enrolled: rowsOf(e).map(keep).filter(ok), attended: rowsOf(a).map(keep).filter(ok) };
+  });
+}
+function admissions(from, to) {
+  return cached('adm:' + from + ':' + to, async () => rowsOf(await postJ('/dbadmission/findAdmissions', { draw: 1, start: 0, length: -1, datefrom: from, dateto: to, locationId: LOCATION_ID }))
+    .map(r => ({ date: toIso(r.dateadmission), name: stripTags(r.clientlink), client: (String(r.clientlink || '').match(/client\/index\/(\d+)/) || [])[1] || '', program: stripTags(r.program), referral: stripTags(r.refsrc).split(' | ')[0] }))
+    .filter(r => !isTestName(r.name)));
+}
+function discharges(from, to) {
+  return cached('dc:' + from + ':' + to, async () => rowsOf(await postJ('/dbadmission/findDischarges', { draw: 1, start: 0, length: -1, datefrom: from, dateto: to, locationId: LOCATION_ID }))
+    .map(r => ({ date: toIso(r.datedischarge), admitted: toIso(r.dateadmission), name: stripTags(r.clientlink), client: (String(r.clientlink || '').match(/client\/index\/(\d+)/) || [])[1] || '', program: stripTags(r.program), type: stripTags(r.dctype) }))
+    .filter(r => !isTestName(r.name)));
+}
+// Billing lists (the same lists the Claims, Charges and Payments dashboards show)
+const DT = '?draw=1&start=0&length=5000';
+const MONEY_FEEDS = { cq: '/financialdashboard/claimsqueue/datatables', chg: '/financialdashboard/chargesqueue/datatables', dra: '/claimsdashboard/drafted/datatables', rej: '/claimsdashboard/rejected/datatables', den: '/claimsdashboard/denials/datatables', inp: '/claimsdashboard/inprocess/datatables', era: '/insurancepayment/unallocatedinsurance/datatables' };
+function moneyFeed(k) { return cached('money:' + k, async () => { const L = rowsOf(await getJ(MONEY_FEEDS[k] + DT)); return k === 'era' ? L : L.filter(r => { const l = stripTags(r.location || r.locationname || ''); return !l || CROSSHOPE(l); }); }); }

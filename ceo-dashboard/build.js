@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Builds the one file Tampermonkey installs: ../ceo-dashboard.user.js
+//
+//   node ceo-dashboard/build.js           join the parts below, in this order, and write the file
+//   node ceo-dashboard/build.js --check   only check that the file matches the parts (exit 1 if not)
+//
+// Tampermonkey (on Abigail's Chrome) installs and updates from
+// https://raw.githubusercontent.com/Mundles/crosshope-ceo-dashboard/main/ceo-dashboard.user.js
+// so the built file stays at the top of the repo. Edit the parts in src/, never the built file.
+//
+// The parts are plain pieces of one script, joined end to end (one function opens in core/header.js and
+// closes in core/start.js). Keep the order. Everything before core/node-exports.js needs no page and is tested with node.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const PARTS = [
+  'core/header.js',               // Tampermonkey header, version, settings
+  'shared/dates-and-numbers.js',  // dates, names, the counting rules (tested)
+  'shared/excel-and-csv.js',      // Excel and CSV files (tested)
+  'core/node-exports.js',         // node tests stop here
+  'core/data.js',                 // reading LightningStep (read only)
+  'core/ui.js',                   // look and building blocks
+  'core/frame.js',                // the dashboard page: top bar, menu, pages, address
+  'pages/home.js',
+  'pages/today.js',
+  'pages/attendance.js',
+  'pages/money.js',
+  'pages/report.js',
+  'core/launcher.js',             // the button in LightningStep's top bar
+  'core/start.js'
+];
+
+const here = __dirname;
+const out = path.join(here, '..', 'ceo-dashboard.user.js');
+const built = PARTS.map(p => fs.readFileSync(path.join(here, 'src', p), 'utf8')).join('');
+
+const all = [];
+(function walk(dir, rel) {
+  for (const n of fs.readdirSync(dir)) {
+    const f = path.join(dir, n), r = rel ? rel + '/' + n : n;
+    if (fs.statSync(f).isDirectory()) walk(f, r); else if (n.endsWith('.js')) all.push(r);
+  }
+})(path.join(here, 'src'), '');
+const missing = all.filter(f => !PARTS.includes(f));
+if (missing.length) { console.error('These parts are not in PARTS: ' + missing.join(', ')); process.exit(1); }
+
+const hv = (built.match(/@version\s+(\S+)/) || [])[1], cv = (built.match(/const VERSION = '([^']+)'/) || [])[1];
+if (hv !== cv) { console.error('@version ' + hv + ' and VERSION ' + cv + ' differ'); process.exit(1); }
+
+if (process.argv.includes('--check')) {
+  const cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
+  if (cur !== built) { console.error('ceo-dashboard.user.js is not the same as the parts. Run: node ceo-dashboard/build.js'); process.exit(1); }
+  console.log('OK: ceo-dashboard.user.js matches the parts (version ' + hv + ')');
+} else {
+  fs.writeFileSync(out, built);
+  console.log('Wrote ceo-dashboard.user.js, version ' + hv + ', ' + built.length + ' bytes');
+}

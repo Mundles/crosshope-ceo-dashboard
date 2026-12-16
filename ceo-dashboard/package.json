@@ -1,0 +1,10 @@
+{
+  "name": "crosshope-ceo-dashboard",
+  "private": true,
+  "description": "CrossHope CEO Dashboard for LightningStep (Tampermonkey userscript, read only). Source parts in src/, built into ../ceo-dashboard.user.js.",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check",
+    "test": "node --test tests/numbers.test.js"
+  }
+}
