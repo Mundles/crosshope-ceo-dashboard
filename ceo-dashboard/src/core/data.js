@@ -72,7 +72,8 @@ function censusNow() {
     const j = await postJ('/home/census', { draw: 1, start: 0, length: 5000 });
     return rowsOf(j).filter(r => CROSSHOPE(r.location)).map(r => {
       const cid = (String(r.name || '').match(/client\/index\/(\d+)/) || [])[1] || r.client_id;
-      return { name: fullName(r.name), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0] };
+      const link = (String(r.name || '').match(/<a[^>]*>([\s\S]*?)<\/a>/) || [])[1];
+      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0] };
     }).filter(r => !isTestName(r.name));
   });
 }

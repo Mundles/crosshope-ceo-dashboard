@@ -40,8 +40,8 @@ button,input,select{font:inherit;color:inherit}
 .btn.soft{border-color:var(--blueLine);color:var(--blue)}.btn.soft:hover{background:var(--blueBg)}
 .btn.small{min-height:32px;padding:4px 10px;font-size:13px}
 .wrap{display:flex;flex-wrap:wrap;align-items:flex-start}
-nav.side{flex:1 1 200px;max-width:236px;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
-nav.side a{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;color:#374151;text-decoration:none;min-height:42px}
+nav.side{flex:0 0 252px;max-width:252px;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+nav.side a{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;color:#374151;text-decoration:none;min-height:42px;white-space:nowrap}
 nav.side a:hover{background:#ECEEF2}
 nav.side a[aria-current="page"]{background:var(--blueBg);color:var(--blue);font-weight:600}
 nav.side .div{height:1px;background:var(--line);margin:10px 6px}
@@ -71,7 +71,7 @@ table.t th,table.t td{padding:9px 12px;border-bottom:1px solid var(--line);text-
 table.t thead th{position:sticky;top:0;z-index:1;font-size:12px;font-weight:600;color:var(--text2);background:var(--soft);white-space:nowrap}
 table.t thead th button{border:0;background:none;padding:0;font-weight:600;color:inherit;cursor:pointer}
 table.t tbody th{font-weight:500}
-table.t .r{text-align:right;white-space:nowrap}
+table.t .r{text-align:right;white-space:nowrap}table.t .nw{white-space:nowrap}
 table.t tfoot th,table.t tfoot td{font-weight:700;background:var(--soft);border-bottom:0;position:sticky;bottom:0}
 table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .warn{color:var(--watch);font-weight:600}
@@ -134,7 +134,7 @@ function table(rows, cols, opt) {
     const data = rows.slice(); if (sortI >= 0) { const c = cols[sortI]; const f = c.sort || c.v; data.sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; }); }
     const t = $$('table', { cls: 't' });
     t.append($$('thead', {}, $$('tr', {}, cols.map((c, i) => $$('th', { scope: 'col', cls: c.r ? 'r' : '', style: c.w ? 'width:' + c.w : '', 'aria-sort': i === sortI ? (dir > 0 ? 'ascending' : 'descending') : null }, opt.noSort ? c.h : $$('button', { type: 'button', text: c.h + (i === sortI ? (dir > 0 ? ' ↑' : ' ↓') : ''), onclick: () => { dir = sortI === i ? -dir : (c.r ? -1 : 1); sortI = i; draw(); } }))))));
-    const tb = $$('tbody'); data.forEach(r => tb.append($$('tr', {}, cols.map((c, i) => { const v = c.render ? c.render(r) : c.v(r); return $$(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, cls: c.r ? 'r' : '' }, v instanceof Node ? v : (v == null ? '' : String(v))); }))));
+    const tb = $$('tbody'); data.forEach(r => tb.append($$('tr', {}, cols.map((c, i) => { const v = c.render ? c.render(r) : c.v(r); return $$(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, cls: c.r ? 'r' : (c.nw ? 'nw' : '') }, v instanceof Node ? v : (v == null ? '' : String(v))); }))));
     if (!data.length) tb.append($$('tr', {}, $$('td', { colspan: String(cols.length), text: opt.empty || 'Nothing here.', style: 'color:var(--text2)' })));
     t.append(tb);
     if (opt.foot) t.append($$('tfoot', {}, $$('tr', {}, opt.foot.map((v, i) => $$(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, cls: cols[i] && cols[i].r ? 'r' : '' }, v == null ? '' : String(v))))));
