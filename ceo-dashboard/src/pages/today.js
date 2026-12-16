@@ -17,7 +17,7 @@ RENDER.today = async box => {
   const totalOn = ['PHP', 'IOP'].reduce((a, p) => a + B[p].marked.length + B[p].open.length, 0), totalMarked = B.PHP.marked.length + B.IOP.marked.length;
   box.append($$('div', { cls: 'tiles' },
     tile('Marked present', fmtN(totalMarked), 'of ' + totalOn + ' on the PHP and IOP list', true),
-    tile('Not marked yet', fmtN(totalOn - totalMarked), isToday ? 'Absent, or not marked yet' : 'Absent, or never marked'),
+    tile('Not marked yet', fmtN(totalOn - totalMarked), hol && !totalMarked ? 'Clinic closed, ' + hol : isToday ? 'Absent, or not marked yet' : 'Absent, or never marked'),
     tile('PHP', B.PHP.marked.length + ' of ' + (B.PHP.marked.length + B.PHP.open.length), 'marked present'),
     tile('IOP', B.IOP.marked.length + ' of ' + (B.IOP.marked.length + B.IOP.open.length), 'marked present')));
   const listCard = prog => { const b = B[prog]; return $$('section', { cls: 'card' }, $$('h2', { text: prog, style: 'margin-bottom:8px' }),
