@@ -33,7 +33,11 @@ const PARTS = [
 
 const here = __dirname;
 const out = path.join(here, '..', 'ceo-dashboard.user.js');
-const built = PARTS.map(p => fs.readFileSync(path.join(here, 'src', p), 'utf8')).join('');
+const logo = fs.readFileSync(path.join(here, 'assets', 'crosshope-logo-dark.webp.b64'), 'utf8').trim();
+if (!/^[A-Za-z0-9+/]+=*$/.test(logo) || !logo.startsWith('UklGR')) { console.error('assets/crosshope-logo-dark.webp.b64 is not a base64 WebP'); process.exit(1); }
+const joined = PARTS.map(p => fs.readFileSync(path.join(here, 'src', p), 'utf8')).join('');
+if (joined.split('@@LOGO_WEBP_B64@@').length !== 2) { console.error('The logo placeholder must appear once, in core/ui.js'); process.exit(1); }
+const built = joined.replace('@@LOGO_WEBP_B64@@', () => logo);
 
 const all = [];
 (function walk(dir, rel) {

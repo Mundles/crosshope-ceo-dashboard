@@ -77,3 +77,28 @@ test('excel file is a valid zip with the sheet', () => {
   assert.strictEqual(C.crc32(Buffer.from('hello')), 0x3610a686);
   assert.strictEqual(C.csvText([['a', 'b,c'], ['"q"', 1]]), '﻿a,"b,c"\r\n"""q""",1\r\n');
 });
+test('clinic holidays and closed days', () => {
+  assert.strictEqual(C.holidayName('2026-11-26'), 'Thanksgiving'); assert.strictEqual(C.holidayName('2026-11-27'), 'Day after Thanksgiving');
+  assert.strictEqual(C.holidayName('2026-12-24'), 'Christmas Eve'); assert.strictEqual(C.holidayName('2026-12-25'), 'Christmas');
+  assert.strictEqual(C.holidayName('2026-05-25'), 'Memorial Day'); assert.strictEqual(C.holidayName('2026-09-07'), 'Labor Day');
+  assert.strictEqual(C.holidayName('2026-07-03'), 'July 4 (observed)'); assert.strictEqual(C.holidayName('2026-07-04'), ''); // Saturday, kept Friday
+  assert.strictEqual(C.holidayName('2027-01-01'), 'New Year’s Day');
+  assert.strictEqual(C.holidayName('2021-12-31'), 'New Year’s Day (observed)'); // Jan 1 2022 was a Saturday
+  assert.strictEqual(C.holidayName('2022-12-26'), 'Christmas (observed)'); assert.strictEqual(C.holidayName('2022-12-23'), ''); // Christmas Eve on a Saturday doesn't move
+  assert.strictEqual(C.holidayName('2021-12-24'), 'Christmas Eve and Christmas (observed)');
+  assert.strictEqual(C.holidayName('2026-11-25'), ''); assert.strictEqual(C.holidayName('2026-11-17'), '');
+  // November 2026: nobody marked Nov 17, 25, 26, 27; census every weekday
+  const cen = [], att = [];
+  C.weekdaysBetween('2026-11-16', '2026-11-30').forEach(d => { cen.push({ date: d, mrn: 'A', name: 'Ann One', program: 'PHP', payor: 'X' }); if (!['2026-11-17', '2026-11-25', '2026-11-26', '2026-11-27'].includes(d)) att.push({ date: d, mrn: 'A', name: 'Ann One', program: 'PHP', payor: 'X', charged: true }); });
+  const S = C.summarize(att, cen, '2026-11-16', '2026-11-30', '2026-12-16');
+  assert.deepStrictEqual(S.unmarked, ['2026-11-17', '2026-11-25']); assert.deepStrictEqual(S.closed, ['2026-11-26', '2026-11-27']);
+  assert.strictEqual(C.closedLine(S.closed), 'Nov 26 (Thanksgiving), Nov 27 (Day after Thanksgiving)');
+  // a holiday with someone marked counts as open
+  const S2 = C.summarize(att.concat([{ date: '2026-11-27', mrn: 'A', name: 'Ann One', program: 'PHP', payor: 'X', charged: true }]), cen, '2026-11-16', '2026-11-30', '2026-12-16');
+  assert.deepStrictEqual(S2.closed, ['2026-11-26']);
+  // today on a holiday is not "today open"
+  assert.strictEqual(C.summarize([], cen.concat([{ date: '2026-11-26', mrn: 'B', name: 'Bo', program: 'IOP', payor: 'X' }]), '2026-11-16', '2026-11-30', '2026-11-26').todayOpen, false);
+  // report day split labels a closed day
+  const R = C.buildReport(att, cen, { from: '2026-11-23', to: '2026-11-27', by: 'day' });
+  assert.deepStrictEqual(R.rows.map(r => r.label), ['Mon Nov 23', 'Tue Nov 24', 'Wed Nov 25', 'Thu Nov 26 · Closed, Thanksgiving', 'Fri Nov 27 · Closed, Day after Thanksgiving']);
+});

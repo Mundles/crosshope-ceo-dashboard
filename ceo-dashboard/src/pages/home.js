@@ -16,7 +16,7 @@ function followThrough(now, day, S) {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),
     authNone: pi.filter(r => !r.authTo && !authExempt(r.payor)),
     noPayer: now.filter(r => noPayer(r.payor)),
-    todayOpen: day ? (day.enrolled.length && !day.attended.length) : false,
+    todayOpen: day ? (day.enrolled.length && !day.attended.length && !holidayName(isoD(today0()))) : false,
     todayCounts: day ? { on: new Set(day.enrolled.map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
     unmarked: S ? S.unmarked : []
   };
@@ -29,13 +29,14 @@ function summaryText(P, S, now) {
     'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.attended, S.rateBase) + ' of weekday census days (' + S.attended + ' of ' + S.rateBase + ')') + '.',
     'No charge yet: ' + fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day', 'days') + '.',
     S.unmarked.length ? 'Weekdays with people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '.' : null,
+    S.closed.length ? 'Clinic closed: ' + closedLine(S.closed) + '.' : null,
     'On the census today: ' + c.total + ' (' + c.clinic + ' clinic, ' + c.gaba + ' Gaba/Springs).',
     top ? 'Attended days by payer: ' + top + '.' : null,
     'Source: LightningStep (attended days are days marked present; census days are days admitted).'].filter(Boolean).join('\n');
 }
 function dayChart(SM, M) {
   const todayIso = isoD(today0());
-  const items = weekdaysBetween(M.from, M.to).map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d); return { a, c, top: a ? a + '/' + c : (d === todayIso ? 'not yet' : (c ? 'none' : '')), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
+  const items = weekdaysBetween(M.from, M.to).map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d); return { a, c, top: a ? a + '/' + c : (holidayName(d) ? 'closed' : d === todayIso ? 'not yet' : (c ? 'none' : '')), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
   return items.length ? columnChart(items, { label: 'Attended and census by weekday, ' + M.name }) : $$('p', { cls: 'note', text: 'No weekdays yet this month.' });
 }
 RENDER.home = async box => {
@@ -50,7 +51,9 @@ RENDER.home = async box => {
     tile('On the census today', fmtN(c.total), c.clinic + ' clinic · ' + c.gaba + ' Gaba/Springs')));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
-  if (F.todayCounts && isWeekday(today0())) { const k = F.todayCounts; if (!k.marked && k.on) item(new Date().getHours() >= 14 ? 'need' : 'watch', new Date().getHours() >= 14 ? 'Needs action' : 'Watch', 'Today’s attendance isn’t marked yet. ' + k.on + ' ' + pl(k.on, 'person is', 'people are') + ' on the PHP and IOP list.', hashFor('today')); else if (k.marked < k.on) item('info', 'Today', k.marked + ' of ' + k.on + ' marked so far today.', hashFor('today')); }
+  const holToday = holidayName(todayIso);
+  if (holToday && F.todayCounts && !F.todayCounts.marked) item('info', 'Closed', 'Today is ' + holToday + '. The clinic is closed, so today isn’t flagged.', hashFor('today'));
+  else if (F.todayCounts && isWeekday(today0())) { const k = F.todayCounts; if (!k.marked && k.on) item(new Date().getHours() >= 14 ? 'need' : 'watch', new Date().getHours() >= 14 ? 'Needs action' : 'Watch', 'Today’s attendance isn’t marked yet. ' + k.on + ' ' + pl(k.on, 'person is', 'people are') + ' on the PHP and IOP list.', hashFor('today')); else if (k.marked < k.on) item('info', 'Today', k.marked + ' of ' + k.on + ' marked so far today.', hashFor('today')); }
   if (S.unmarked.length) item('need', 'Needs action', S.unmarked.length + ' ' + pl(S.unmarked.length, 'weekday', 'weekdays') + ' had people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '. Closed, or not marked.', hashFor('attendance', { p: APP.period }));
   if (S.noCharge) { const top = S.byPayer.filter(r => r.gap).sort((a, b) => b.gap - a.gap)[0]; item('watch', 'Watch', fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet' + (top ? '. Most: ' + top.label + ' (' + top.gap + ')' : '') + '.', hashFor('money', { show: 'noCharge' })); }
   if (F.authEnd.length) item('need', 'Needs action', F.authEnd.length + ' PHP or IOP ' + pl(F.authEnd.length, 'authorization has', 'authorizations have') + ' ended or ' + pl(F.authEnd.length, 'ends', 'end') + ' within 7 days.', hashFor('money', { show: 'authEnd' }));
@@ -58,7 +61,7 @@ RENDER.home = async box => {
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
   if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
   box.append($$('div', { cls: 'grid2' },
-    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: 'Top number: attended / on the census. Weekends are left out: nobody attends on a weekend.' })),
+    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: 'Top number: attended / on the census. Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' "closed" is a clinic holiday: ' + closedLine(D.SM.closed) + '.' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
   // payer table + quick buttons
   const payRows = S.byPayer;

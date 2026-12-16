@@ -30,7 +30,7 @@ function buildFrame() {
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn', type: 'button', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), 'Refresh');
-  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO_MARK(), $$('b', { text: 'CrossHope' }), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
+  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
   APP.nav = $$('nav', { cls: 'side', 'aria-label': 'Dashboard pages' });
   APP.main = $$('main', { id: 'ceo-main' });
   document.body.append(top, $$('div', { cls: 'wrap' }, APP.nav, APP.main));

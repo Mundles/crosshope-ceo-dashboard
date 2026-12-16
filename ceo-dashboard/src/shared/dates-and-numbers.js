@@ -47,6 +47,31 @@ const PERIOD_KEYS = ['yesterday', 'week', 'month', 'last'];
 
 // Every weekday from..to (ISO strings), as ISO strings
 function weekdaysBetween(from, to) { const out = []; let d = fromIso(from); const e = fromIso(to); while (d && e && d <= e) { if (isWeekday(d)) out.push(isoD(d)); d = addDays(d, 1); } return out; }
+// Days the clinic is closed (Mendy's pick, 16 Dec 2026): New Year's Day, Memorial Day, July 4, Labor Day,
+// Thanksgiving and the day after, Christmas Eve and Christmas. A Saturday holiday is kept the Friday before and a
+// Sunday holiday the Monday after; Christmas Eve counts only on a weekday. A holiday with anyone marked present
+// is treated as an open day (summarize checks the marks), so an unexpected open day is never hidden.
+function nthDow(y, mo, dow, n) {
+  if (n > 0) { const d = new Date(y, mo, 1); d.setDate(1 + (dow - d.getDay() + 7) % 7 + 7 * (n - 1)); return d; }
+  const d = new Date(y, mo + 1, 0); d.setDate(d.getDate() - (d.getDay() - dow + 7) % 7); return d;
+}
+const HOLIDAY_CACHE = {};
+function holidaysOf(y) {
+  if (HOLIDAY_CACHE[y]) return HOLIDAY_CACHE[y];
+  const m = {}; const add = (d, name) => { const k = isoD(d); m[k] = m[k] ? m[k] + ' and ' + name : name; };
+  const fixed = (mo, da, name) => { const d = new Date(y, mo, da), w = d.getDay(); if (w === 6) add(addDays(d, -1), name + ' (observed)'); else if (w === 0) add(addDays(d, 1), name + ' (observed)'); else add(d, name); };
+  fixed(0, 1, 'New Year’s Day');
+  add(nthDow(y, 4, 1, -1), 'Memorial Day');
+  fixed(6, 4, 'July 4');
+  add(nthDow(y, 8, 1, 1), 'Labor Day');
+  const tg = nthDow(y, 10, 4, 4); add(tg, 'Thanksgiving'); add(addDays(tg, 1), 'Day after Thanksgiving');
+  if (isWeekday(new Date(y, 11, 24))) add(new Date(y, 11, 24), 'Christmas Eve');
+  fixed(11, 25, 'Christmas');
+  return (HOLIDAY_CACHE[y] = m);
+}
+// The holiday name for an ISO day, or '' (New Year's Day kept on Dec 31 sits in the next year's list)
+function holidayName(iso) { const y = +String(iso).slice(0, 4); if (!y) return ''; return holidaysOf(y)[iso] || holidaysOf(y + 1)[iso] || ''; }
+const closedLine = L => L.map(d => shortDate(fromIso(d)) + ' (' + holidayName(d) + ')').join(', ');
 // Month pieces from..to: [[from,to],...], each inside one calendar month
 function monthPieces(from, to) { const out = []; let s = fromIso(from); const e = fromIso(to); while (s && e && s <= e) { const me = monthEnd(s); const pe = me < e ? me : e; out.push([isoD(s), isoD(pe)]); s = addDays(me, 1); } return out; }
 
@@ -62,14 +87,15 @@ function summarize(att, cen, from, to, todayIso) {
   C.forEach(r => { cenByDay[r.date] = (cenByDay[r.date] || 0) + 1; });
   const wd = weekdaysBetween(from, to);
   const markedDays = new Set(Object.keys(attByDay));
-  const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d));
-  const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0;
+  const closed = wd.filter(d => !markedDays.has(d) && holidayName(d));
+  const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d) && !holidayName(d));
+  const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0 && !holidayName(todayIso);
   const rateBase = C.filter(r => markedDays.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
   return {
     from, to, attended: A.length, people: distinct(A, r => r.mrn), charged, noCharge: A.length - charged,
     census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rate: rateBase ? A.length / rateBase : null,
-    unmarked, todayOpen, attByDay, cenByDay, weekdays: wd,
+    unmarked, closed, todayOpen, attByDay, cenByDay, weekdays: wd,
     byProgram: groupRows(A, C, 'program', markedDays), byPayer: groupRows(A, C, 'payer', markedDays)
   };
 }
@@ -97,7 +123,7 @@ function groupRows(A, C, by, markedDays, ctx) {
   A.forEach(r => { const x = get(g.key(r)); x.att++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
   C.forEach(r => { const x = get(g.key(r)); x.cen++; if (!markedDays || markedDays.has(r.date)) x.cenMarked++; if (r.name && !names[r.mrn]) names[r.mrn] = r.name; });
   const lc = Object.assign({}, ctx, { names });
-  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
+  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
   if (g.sort === 'key') rows.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   else rows.sort((a, b) => b.att - a.att || b.cen - a.cen || String(a.label).localeCompare(String(b.label)));
   return rows;

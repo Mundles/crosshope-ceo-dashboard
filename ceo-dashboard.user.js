@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.1.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.1.0: first version.
+// @version      0.2.0
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.2.0: CrossHope logo; clinic holidays show as Closed, not as days nobody marked.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -21,7 +21,7 @@
 const IN_NODE = typeof window === 'undefined';
 if (!IN_NODE && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
@@ -76,6 +76,31 @@ const PERIOD_KEYS = ['yesterday', 'week', 'month', 'last'];
 
 // Every weekday from..to (ISO strings), as ISO strings
 function weekdaysBetween(from, to) { const out = []; let d = fromIso(from); const e = fromIso(to); while (d && e && d <= e) { if (isWeekday(d)) out.push(isoD(d)); d = addDays(d, 1); } return out; }
+// Days the clinic is closed (Mendy's pick, 16 Dec 2026): New Year's Day, Memorial Day, July 4, Labor Day,
+// Thanksgiving and the day after, Christmas Eve and Christmas. A Saturday holiday is kept the Friday before and a
+// Sunday holiday the Monday after; Christmas Eve counts only on a weekday. A holiday with anyone marked present
+// is treated as an open day (summarize checks the marks), so an unexpected open day is never hidden.
+function nthDow(y, mo, dow, n) {
+  if (n > 0) { const d = new Date(y, mo, 1); d.setDate(1 + (dow - d.getDay() + 7) % 7 + 7 * (n - 1)); return d; }
+  const d = new Date(y, mo + 1, 0); d.setDate(d.getDate() - (d.getDay() - dow + 7) % 7); return d;
+}
+const HOLIDAY_CACHE = {};
+function holidaysOf(y) {
+  if (HOLIDAY_CACHE[y]) return HOLIDAY_CACHE[y];
+  const m = {}; const add = (d, name) => { const k = isoD(d); m[k] = m[k] ? m[k] + ' and ' + name : name; };
+  const fixed = (mo, da, name) => { const d = new Date(y, mo, da), w = d.getDay(); if (w === 6) add(addDays(d, -1), name + ' (observed)'); else if (w === 0) add(addDays(d, 1), name + ' (observed)'); else add(d, name); };
+  fixed(0, 1, 'New Year’s Day');
+  add(nthDow(y, 4, 1, -1), 'Memorial Day');
+  fixed(6, 4, 'July 4');
+  add(nthDow(y, 8, 1, 1), 'Labor Day');
+  const tg = nthDow(y, 10, 4, 4); add(tg, 'Thanksgiving'); add(addDays(tg, 1), 'Day after Thanksgiving');
+  if (isWeekday(new Date(y, 11, 24))) add(new Date(y, 11, 24), 'Christmas Eve');
+  fixed(11, 25, 'Christmas');
+  return (HOLIDAY_CACHE[y] = m);
+}
+// The holiday name for an ISO day, or '' (New Year's Day kept on Dec 31 sits in the next year's list)
+function holidayName(iso) { const y = +String(iso).slice(0, 4); if (!y) return ''; return holidaysOf(y)[iso] || holidaysOf(y + 1)[iso] || ''; }
+const closedLine = L => L.map(d => shortDate(fromIso(d)) + ' (' + holidayName(d) + ')').join(', ');
 // Month pieces from..to: [[from,to],...], each inside one calendar month
 function monthPieces(from, to) { const out = []; let s = fromIso(from); const e = fromIso(to); while (s && e && s <= e) { const me = monthEnd(s); const pe = me < e ? me : e; out.push([isoD(s), isoD(pe)]); s = addDays(me, 1); } return out; }
 
@@ -91,14 +116,15 @@ function summarize(att, cen, from, to, todayIso) {
   C.forEach(r => { cenByDay[r.date] = (cenByDay[r.date] || 0) + 1; });
   const wd = weekdaysBetween(from, to);
   const markedDays = new Set(Object.keys(attByDay));
-  const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d));
-  const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0;
+  const closed = wd.filter(d => !markedDays.has(d) && holidayName(d));
+  const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d) && !holidayName(d));
+  const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0 && !holidayName(todayIso);
   const rateBase = C.filter(r => markedDays.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
   return {
     from, to, attended: A.length, people: distinct(A, r => r.mrn), charged, noCharge: A.length - charged,
     census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rate: rateBase ? A.length / rateBase : null,
-    unmarked, todayOpen, attByDay, cenByDay, weekdays: wd,
+    unmarked, closed, todayOpen, attByDay, cenByDay, weekdays: wd,
     byProgram: groupRows(A, C, 'program', markedDays), byPayer: groupRows(A, C, 'payer', markedDays)
   };
 }
@@ -126,7 +152,7 @@ function groupRows(A, C, by, markedDays, ctx) {
   A.forEach(r => { const x = get(g.key(r)); x.att++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
   C.forEach(r => { const x = get(g.key(r)); x.cen++; if (!markedDays || markedDays.has(r.date)) x.cenMarked++; if (r.name && !names[r.mrn]) names[r.mrn] = r.name; });
   const lc = Object.assign({}, ctx, { names });
-  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
+  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
   if (g.sort === 'key') rows.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   else rows.sort((a, b) => b.att - a.att || b.cen - a.cen || String(a.label).localeCompare(String(b.label)));
   return rows;
@@ -209,7 +235,7 @@ const csvText = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r
 
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine };
   return;
 }
 
@@ -334,7 +360,10 @@ const ICON = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
-const LOGO_MARK = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 30 30'); s.setAttribute('width', '30'); s.setAttribute('height', '30'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<rect width="30" height="30" rx="8" fill="#1E3557"/><path d="M15 7v16M7 15h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'; return s; };
+// CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), shrunk to 249x56 WebP.
+// build.js puts it in from assets/crosshope-logo-dark.webp.b64, so nothing loads from outside.
+const LOGO_WEBP = 'UklGRsgdAABXRUJQVlA4WAoAAAAwAAAA+AAANwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDhM2hsAAC/4wA0QDXUhov/BmoCICO1q++/IbfOec2Z2AQhgpuScc84uZVYOPdE5VboMLm/CoVMN1s65zZXhC1DOYsbuzJzzABN24bSt71rb00jbtm0ekuyqupiZmfHGpY6iU7jT6L4CuSOoJG5aZbiYmbGpbIHf2rZV27ZtK9ZSG3RYzMzMDNKaBiwRvRlhGLIswL09mFMa0mLmpW3GgQ1qrRSw/S8kSb+k2F1tDHd8tm3btq312bbtW525ONvWsmfZozaqqqsqVQkEN5IUSb3HGJ1d3PsCCG0jCZLMn/VsV/f89D2ACArYtp2NrDepptixjbVt27Y9Wu/onLVt27Zt2zOzHKsapE7+/4fgto0kabBzz+zKVamUk9oXgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0QgIEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnHMd7RM9PiYW8G293nrkRfqp/dvk8PiDYFuvy8un8vEz30rAtl6vPfaEtHdxi7+117s+P5NTmz0aIYktvZprr1fm9cwpkRAGsZ1fQbr5THlwzSAbsK0/2blIalNW6zZkS78WsJxHtS5zkwP8W+wREgAg+HcVWKCgAAQ4xAY0FOQYiWtWQkEBJCK6JIUM90n5h/ZuNiY1rVn+1P6QHB4LNvneGmmgQ4GOQQSgGEYLHA4YxEA9RKCDI4AAAQWHBxf+OlmhIgQJWaQABBhGAA8O/GnFaPjoqD6zT54Q2bAGSEWnrUbkvnuggp3UyPgCI5JI1DScKkpKJ+RGJog7kPxFOWeRtNQ4BMXhcER2Yh8eKh5oMhDPaKxcb0PaqddKpzp+G0OCArntgHzKd+S6D8hriGMH4pZDERBrwSDDwGE4CxoW4leUYGBH7I718SIWwBug4BEciWF8CR8yNkcSOTyFP+BATJ4MkrgY+6OEj7AYPjpwO7ZEDg9hMVzwiVcR1iu30yY8P3MpzGuDyt1CDay2H+VpsM4mK0k0KpkghC0JJElw0uxBCiVfs7WS45osTLDl6smwY5RipMVsrrOTiRFF76DbrGiK08EJRueDQJmdLCtLnAMETYslycf+Tvp/sHBAP/Xp+9qVs6vCIY26KcvxUMmjG5Oof8ZWu7UVlwv724/97AXEGvPG1ngQPZiMRWgNGJDFLlCHMiCMBFbgJrQAyNgKt+MjzMNkOBPiQMdJuA7DuAx/DhjQiQvxAeZjBhpjeXg57rukCh4LBTYSGuu1004hANjCk61D8wRcI6DmSfNJaQLFmumzqb4Fg0gzXHLFPEKfXm48ZFpFD3jBUp3y0OAGQ8lduf9Xn39qf0ji0rQyqE//OeHG0WUfoJGfv/uI2txwY+LC4ZbuPCeRDslryxmres/Tj+de2uyVau3TqS/8F+8+n3mwzPXDZ771Jr+LvfAUPByNP0cQKOL9Ncjw8RumYz5OwgH44BRjZCyYgelYhDNhDRkwhttxCh7FhzgC1RGRJGEOxqLBFDUQTfS0RGEGxeugUJtnmpNmtRmVLVW8pY4ZTbhwofLNcUsnG81g+8071+9Aum3WSqEeXHdMgAI5+uYp4+C8z+z9dGqEttRXpZh/fuxnttAESQBHe9L1X9+nrPq1MZuIXZxT+9Gnr4cO7ztqTWBhEu5BDOfir3NAYw2+wimYjL3HR4OjMQWLcQGsicPAG3gcU/E4zgIbmoBmmLxbklSDyqOl/Gy06d5JrkjOlGG/oyZbYdZJw7cHLtqsPbdfeIc//PmStLr5P1qaR73Mp8ZOq92zNZVeuaV2/fbNx9KrsqVXf0rtOY3srd1VYzfvO3ICAiAJEIjDYwGwgD79+pPhk2v6zOXl/9k/fHiffuOhP5zxlnEVNsU8fHGeOA4X/0HCBmMGpHExOB5BbRIJszCOA7ANfh7qS0lOc7vwJhe+My6CxXJYM6YJdkcJhqrp+4QWwSsd5Um2/+inf39Rfv+dQ9RhSqV1CaVUaUlZqrpESTm521PGvBksUeLVGs5yMw2/9dXsB8QC+rV3H1Ye3Dgo8+9WsrNs+N2yspvPfMsC4hvPfGvdef1J42Lpss1hkzravy0dHn8QjKIC9oaHT+GcyxQQRTBhQ9gHWyCHT8EnlUAeC3A+puH4odVx8DLIZo55bTJSW6THSuLTWRXfvMdGKX65bajxkga2lqZwKpDt6wL6xTcfNXbnbUfoLRKEG0ffiGNyl9duSBcs1kYYxxPFLp5ax/LES+vY8aEb5p7fvP9ifFlmmqdRiusUXNhO0rLs6epiS3/x7sPRPz92hx0Qx8+8ZX/+wz/H5jWnLz/yaWQcDtEDCz9vkLgnkxn2RQuzx8eH3WFgJRrTTLDxESh2Rxz1gb4eSpNmlb1Kx3Uhg6CxYxIVLtgGnWhk3KS4R2UkOekWNVrh/eVavh7tSTsvvpScl9QxW06wKrneXdc76aKScpik+eWplkY1Qmec5K1Rj4g1m65cei3XvanV5ZoKvW7SzXV8OfUTeRrd+jAGq6//4wCz7fX6p94/MTzygHnog+DVh7L1kbeP2/KNu9jpu2H0g4YlaJ4r5uEIbIB/MGvEAAV9ICjAXeP1qMOFggyGBxZir1famO+3Y07RD4Hogy1S9fTULZvlHTvy+GnBqGziJYvLJ1LyVXyZE9VNUGgm++71CGn/5edTdYqOnDA9Sm2pbNU6/eDHc7WdkhJThIKUCEkyyu0RNdULGtZJLtPoN9tk6ZEONdK7h9KnVj2oeknMLCbuzv9qXvj52tDJVz/p373rS9uAe/POmuec9vsjFRjmLtC1Rd1E6kAcPhSsj+OxJ+biPtTGW4cEjpF18sGCB4rokIDJVAnGqWWpHA/s8BtrSLaKtUSYKR54batPo/2wmiMVadJByKmPE7qp5UI+KX2GVeJNycNgfX231G+kR50Q6yL52qr45VogP/v46URKtT0nrBW1B1MvpW3Wdw9zvN0OiTQWtQxGVXI61VaqWmsXzS/Rh4scK7n39ZDL3E2Eq6m75LReE62zzTVZ1bR2Nvx24edrQ8u0soPLpPzxT6QbR/y0+btX1ds763qTNgoeIJvHO5yBA9CGOt7E2VgOE2LK9YdmM8kBAjoyOjmWqqmXISLEuWi9k1yJpMxZnfUxSF2DnHfSSqUDrY3s6QwkmdIH8G+iBxaVDCbwpqa32DvmKSLobYh4JDzd3/n0df3K2VlPN1PDoTbaPNCq1Ejs4pGE3owSNUyK11lnXFuV2l1oxsOSDHJDqn7OIwdMHXIYWuV5773t0vHgavhv1vs3Q+nirhSam6r62u1PUqA63wfpcuVp6eQhH0rgIJt+gBHMwx04Fg2swD9gUx4FAQmJCbShclDAYI61Z/HWSj56m6CRTSa4QWwxI8sOnlqYqKs4s61mHYaLNbNkZduWjM+M3esPbFhPBGeZMIQTmWeYqHjhN1w6/08ypghVh7m5nPpgp54Z7dxFixqLtSXaIkmLxSQ9M3Xm0TW7pL9QLb2NVF2ppNQKU++pF4Ze5ByELHlQlozUEqGvoZKzBFz8CfbnmQDv/2cvXn1+6DpwjCEg/oGHDmgj8rXGjiKm4G3sgHtwMpaAT6iDcQDZ04A3bRKIQEMNlcm0qtABPvboJ0WXYXwRJteNM808saq8uBMORrwgPDpfeZNzMRVErCRWFb9wS19792ElRI53M69LGzZXta5EOK41mnPNtLS3RVZviXqSrXNJN5GdnGtP16IaehvJOU3Uo6tU0azUSrhEx+rWVoea/375bP+bkf8Jct5yZrkTmkNVn3vsGg68+usz2uZCl/WUDwGxEgVksf76GmdcPuI8vI8N8ADOQGFCP3wPCwOI9hljwvexMQhWDNYEGaNY39UjL5IhWGz2VUMRfxmdYUi95hJ14m6OXc0Rj9h+XAk+2N5kXLv4f09eqlNylhpZLyHclRRvsrYyWlcX2nPU9E5pbWlaE+0IlqN2NSPXQzcapbw+p6oU1VzGWOxrJWq5vRYLO9r0WBJjXXrv+utre/1Ev3Q5+y/5NCiB3Lu6Q9kv/2+751pvCIgq/sUh2AUK2KbwGMZ1eA674ybMmLAcLEAOm6ITi8+wJnwfZ8LCLeDrqjtmDw2qBTtaIbvtxD8Nj9MK1OIjZ+TgaQDBqvfr69nF9R9Ow3kahdT7cUwKnRZShHKURNFSbZLtorXn1DIl1fZZWsNNT0HJNbuqfb2oHV3UbJMlWykUeo0UWetKV5DK36HnzrK2VW9srx7dv/qnEpdBfvHJzl3Aj5CeqMfhWNfgQ3/71h15Eu7A+zgRWYxNJbs1loP5eADX4WScjhdOj2MUhvASbsU1OP+0PJpIBdgFg/gb35+hrhNYGXZl5/qTLZuSpENSpJjNNcWuTgK89ut33y2R0M+3Fi5JzbURsi5oc6F5GtSg6F00I0eKIRmjpVOu2ZxTtp5qai8WbRkdn+WSqFJJppSyMVIWidJrKAw0jBYNvUWWtk4bvdltO7pfLiK7PdTXrrnBOvatXyC//s+z4bJhPC5b68t/4I9A8R9ux124FVegBTEO72cZYzJc4Am8hnNxM47CL+Aj7fAa5uBoHIj58MdZFf24DuM4D9Y4AWBtEtTzmpggvR2gmTL/4Ompfc7opZlXgxR1JMkwiXP/95VAbo8DwmXKP+j7PzqjV7+b6cn2enr58lzqdlvp0SbL+z/P8vLGkEPNsk3T6paHSoQW6uzmnKN1b0lTdMRU+1Mqk2IpHVVeklUqkYO86Fc3Z7TtgXfvzmIPa++u6mDnmit5xEhpsaZraV0erWyw8hR2XFM0SNUmtTWiNnaXOfvFNx/t2I2EmLeJJie5Pvxt5M6nr+sP21/E6tsbg4+dfSp+dPS2+PTpB2JxSkAgwCuYgpvxIK5F7VTo/iPoOBFvrilwUcfdeAW7YRb2Qn5MgRswGY/jRsxCAAEBgAAg2AoPoIppWDG2EL70p2tUf0BfUdpyxF8RIYeE1V8RZbA0WX8crR695pnniCTXUgpec+v8NVPRk/cvtvt+vjhFXzx9UXr2w/u0fO2oVIekxnautmOr3b3lmp40mlamTjeqnmrTi6aHnLUi9BA1vFejJybhlApS1GgVKT5PLVXllqlzScwtkbosoVkuyhN5kufTTPJIuDafSg/rEDxuG7Zae7cVZtdSuemKq54qjdzIo5m59VKj1FajjHQ5tYLqxBF+NUKrWxWrXAuvXn9VdyM5TU7u7IGL9Gu33xX71ltfhZ978oItvCFxhS8QYJiNQzENn+N9fIlh5NGOPuyJHfA2vLVdIa7EAvTheRx7+jOjQITbsB2m4kO8iV+xDi10YTMchkHMwazThDc2EfOUOe4niuNlsMn6Ss+w1EZrJzwjApmuUq1w7tXnMkvTQSzOZe8VcgpUT29BtrrM+Vr0CDA7a2ynh4S3OMWBHz74hwNSAgwAbjsgt147xJ0T5Ngb5J1/PyGXd5+Sl6eHyEci4fXrd/L1izyURlO7yM1Zm42ccyrVta3LBnJpA3LrDal0llTTB3mKvX93GmpaiOeWvf249vUyciXUKBm5EJuVJSxL3UjX10pJg1mybO61HH/5e355e4jZD9fraYpEyCE/2vWVl+5u9Ze8GXCIWwhAQBgAMQiFWI5LoGFP7IANwcGwDAuwEgzBMOLgDMhgYIMzxb8YAkUAd8ol8DNOhYEdcQy6ATTxJ+5DHux0NDiRDs1WzQgBJDy1xzqyobnlOsbbcHsJ3PB+G0VP6vafDtha/rGAApksAZf7RvLS3BAhwCDdSgWksdtoN3/0m6qLj3ZDJYyYsMjFv/VD+3CCA8Azr37K+vLh6x8+17t3VaInpdWa6BrVstRypEo3UqFpxk8WYzlaV1Nk90tJ31sHthT87jJUT1oupdaKqcdYJSaqEZWqNRJWStSRqJG6ITu9BLPttSFp1JfR6SmS9+iGk+o/bnvPWjjkY+LBCzyYWAQJFAAQwAcf7wHuRFBEa12+gIsqPoXcTyR7xEnVpFtBBjgU4eogJEa7yQGHIceHD2ysk/1hu6RdDsWuV5MTQS5bU8Bdf1gXEs0CEXuzu9TRmEbSpca6SF7WWmGkRuqpEiiXiGJVTehRXI7stC2YHsXYFIxcFKlEGo+9rI1Ss5l7XnJnlFalqpdEHjm2zPtEGLPbTkv50Vm1bj7zLZt4nRDoPDFsA8TN0kNE42USVyu5Ez/PDd1VCc5YodegKNqysfVwYsp2JVWTKFbdeNVjpIuaCj3yTRsa7Qg3jJzvai2GEZUUCiKKpfSlsMz1EoM5U508Sno5jaOm89y8nto++sP/0xG+3W6r777wpXPw4XM99SixFJU8vqFz6os1WpRmGLmQIka6IVWSeMot07S+3PWwYksru5HKVWu1kKIcQiWqjRKDmdNiAqsyiLiU/Df/+G0tnODb7vbiEH7/xly9+EP0hMyofzplZbfRomiksdaCfjzWJZpTREqW7FqeyCPqccQqI1XiKGaOaFaVWVKYq4k9Wxrr5iElivv2tZtqOCH+X13b/Kenbn7AvPTWL+1VzNl5bLSdi8XJUbWcI5z6WhWhF00LvUXaFmN6KoeINTlqs1rDKaqTe23FUm0xue0U4TRm9a2UR2/ed+RswWejHPogaPNJebfuO0ta4o+nodZanbolZa5qS70WO2XeSmjVWjF2xVgV9dUqKhPhnuyym+eNv3N1Hq7U2Cq25cufflUJiG14Vfedx372/vDhfVq7Xt1V15Ysm7GuXlgPcjJ3l05qZsruYdXzqNWut2rX12os1S5r8cs0+rtr8VOv0ab3kZPW167+1MZvHPE3KkZAQSDAIUBAEQAA6GklNmjFz67PBtdoADg4AAkyAvj9LV1/p9ZXwAO6/uugoD3WGedpPzuxgQ8kGD/E8txkZ5sPzGPAyxHi0E9XNZAwUsiKQ7rCKecVvZ3E+IR8J4ghtFMVwenUlG8IrtOIeXzpxkN/uD9/92HV7oZstU6ZWJPX7XJzdn7c6noSObZaKzWpjUo0S5+c1U1bWi6Fq1GjJYW0d3lR+NfFrvTMq5+y9Xx9eYvNEIGNHEwAW+NfOKAY6gdvoOhFP1ysgAkHwOYwwAEsRxkhDGFHfIu1cNGDLhhw4OEfOFDRhwk0AEjYEKvQAtCHEXjowgB8jKPUj4WwOZbBjQGg05CLnlE58FUVQ5n8JVdTOieZBj5gQKW+b2x4NeUpw/OglS8IFKE0fLVX6ikLgteInEMWgQQ4fnxlooDXyPsza2mx6Qlk6vgMPNVGUYIMBEcr0g8MQFMfuIBODW7kbEpk8+UmH1NVAeH1M9957Gf3aE+6/OoDEeXGdDqfkrEPnSdbLI9RBEFK6qWS1njpgwjTqpQxiGo5bd7Tyv946kdrffoczmFwDZ5GFnNxChwci8WYhV5cguthAQBkHIEAv+I6/IK5AGbgUTjgCAAcggPxMNpxGN6BBxuTcQdMEADtmIuX8SQ4FFyKe7EWAsfhRZSxLzbBG9gX++FMuCAw8CFuwyvhFYTZaoJGBhqBaaiVq0QOHHfLjWWitFhfAIEOSvAMr74IKylMdwunLZVTiDhaF3k5YgoDhVnW83TNIHqMynQt9GcBCqt0TwtBZYwTflOaZwioLs42DgIeKAy0SFMmAFt1YwZg0VCsRCJeI6EOk4x3zI/nNw+PBcCRt6Xrr38XWl5bonndh1NaQzmCxN5oSSHl7eCctGTfvebc3PnLl86am9rp1g85uKghgjwexDs4EqfjbtjDCSv+wF39SA3LYcIHB6AghjJ+BoPAGIAq/kcdAMVe+AB7T44rMIG/sABzEUcBFMfhbpyMkPI0zH4IpSsemWy1JCgoKWrJGGul7law+GQLLSbMR6wOQzSRpIDMev+Zg3H5jrqmpqeIQO4y1PZ6XvBklBT4Kh1ksiAY8DbMZR2cTyCCdH+YfAUyIKdAzuJf+fU3nvnWBMpr6LMnl9QLH/7jgFmN4lvzVbnj+47cjWulgWvgQkiIIgyBKubgefxy1sP3nowtcSQOw5sAAGAyGD7AvwjwIT7Bq1iL60bDH8QxgFm4BFvi+4lBJAZwEHbG36gCoNgNl+Al9GRFxNNcYQopuEB7yf45ww68zWKrcxf+qphvk2o+yPZKUzYPkRApWwUgDMIBR62DMF2MQPA6ucMhxWB0bP2IZ6IQAwDqSKJ3gBUv2nHP7NNzSCSRyHSXimq+cqDTdw1He1JOzdIn+/p9I9u0RhydIZ7EGHbA9TgdDC/jJzw5Ud1ig/7wcT+aEBAgcPESNByEB3EaMBz9YyOchBhm4BgABJ0AgPgwEOBZMEjYFj2YBgfXmxpNOaVWU1mlr0vgocPVVWC2gYnaGQCdCcbw0NlGVpdsUGh6trsF0wE+O/YCfGQHHlopoBAtJM77WuHkpD/UDgOAL9awYEBnDLNJQjT36uLA3XCEZNWarz8+PhCfe//DXUIMnj9fxsZcw5tGbAAbB+AbAICHEtzhmSLAX/gML2EmpgIANoINYBxNnIUccjCwFBj6PfbD7cghixcwCXl8gItwM9ZDBA4AYBXm4wE8gBNg4XScgyI0fMFLToCpzUd1H1EQoAYXqzzA0NpaKHU1h8DPGv4K5FL7x5x1v1/inOAvwWzA2D0ic1ZNHzXzzEkyvU2wFGjVQjhlZRl6tqg4WFKDnUWeKsotxetorASMSg0VRDlfkZZcm/+x0QavS429dvS2OBcVbLyKHjQwB+sAAAEeBhu2XvgGTTiYhQMRho0XsT4EgL+wFC9jJ5yO3/pAg5fQAgC8jmF4KGAaJHB8jodwAoZxDRwAP0GHjyW4GTGsxVyMQsDERYDDABTZpDaDsYyYH36rgTF5QLCLBYh2YjR2Kycx2EsOysQpxgC8IychNqiur0JxrEBylIiZojkQXOPEuaMHkBxQG2Nxq/KcG0qAaD+Af+6phjJ5wGQjJ859TzGwUTTK5Q7IshcAlU6HgMuKtqwMh6hw2zQw+w9wLiwwfAwJvG9EIbCwd/F+TyAQcDEfAYCvQEEA+Ajg4jvch6A/CHyNAADDnxAAGBaDQIDhPzyKAD4EgBwEAA8/AOD4CQKAwN9n8qsv5BSunIFCZ3GAIOAWCoh7mHJvMCB6AUDypSTJwlDg8M02jIgB6ikG9K6hXgFgBOcBdRQAJVWU+wCAeADA4EzBy61C23kAJ3GAIsDgTh2QAgZny9263ApilXizeurffJ04Z3s7Vn7svkMW+JPN74DibJtnPzdo3Aee2M8herwxYjuF+noBgRVVLlYiCiGgkSycByElo37f0HZITlIV0yGylcqlZNS9V7qHAWLymrRht09gWz+/rl52rnUJbiE2fd1+DeIyN9bOO1/Atn5TTf9hF79f3a39rOn72z3758338TBgW6+Dqxv89/xyHEBs6+Xn/wfHX9/Et/Ynx8/cxLnCt/ZyeoUvTontJSkA';
+const LOGO = () => $$('img', { src: 'data:image/webp;base64,' + LOGO_WEBP, alt: 'CrossHope by Restaura Behavioral Health', width: '125', height: '28', style: 'display:block' });
 
 const CSS = `
 :root{--bg:#F6F7F9;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueH:#1E40AF;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}
@@ -344,7 +373,7 @@ a{color:var(--blue)}a:hover{color:var(--blueH)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none}.brand b{font-size:20px;color:var(--navy);letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:28px;width:auto}
 .chip{font-size:12px;font-weight:600;color:var(--blue);background:var(--blueBg);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .sp{flex:1 1 10px}
 .seg{display:flex;background:var(--hover);border-radius:10px;padding:4px;gap:4px;flex-wrap:wrap}
@@ -500,7 +529,7 @@ function buildFrame() {
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn', type: 'button', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), 'Refresh');
-  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO_MARK(), $$('b', { text: 'CrossHope' }), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
+  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
   APP.nav = $$('nav', { cls: 'side', 'aria-label': 'Dashboard pages' });
   APP.main = $$('main', { id: 'ceo-main' });
   document.body.append(top, $$('div', { cls: 'wrap' }, APP.nav, APP.main));
@@ -558,7 +587,7 @@ function followThrough(now, day, S) {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),
     authNone: pi.filter(r => !r.authTo && !authExempt(r.payor)),
     noPayer: now.filter(r => noPayer(r.payor)),
-    todayOpen: day ? (day.enrolled.length && !day.attended.length) : false,
+    todayOpen: day ? (day.enrolled.length && !day.attended.length && !holidayName(isoD(today0()))) : false,
     todayCounts: day ? { on: new Set(day.enrolled.map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
     unmarked: S ? S.unmarked : []
   };
@@ -571,13 +600,14 @@ function summaryText(P, S, now) {
     'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.attended, S.rateBase) + ' of weekday census days (' + S.attended + ' of ' + S.rateBase + ')') + '.',
     'No charge yet: ' + fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day', 'days') + '.',
     S.unmarked.length ? 'Weekdays with people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '.' : null,
+    S.closed.length ? 'Clinic closed: ' + closedLine(S.closed) + '.' : null,
     'On the census today: ' + c.total + ' (' + c.clinic + ' clinic, ' + c.gaba + ' Gaba/Springs).',
     top ? 'Attended days by payer: ' + top + '.' : null,
     'Source: LightningStep (attended days are days marked present; census days are days admitted).'].filter(Boolean).join('\n');
 }
 function dayChart(SM, M) {
   const todayIso = isoD(today0());
-  const items = weekdaysBetween(M.from, M.to).map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d); return { a, c, top: a ? a + '/' + c : (d === todayIso ? 'not yet' : (c ? 'none' : '')), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
+  const items = weekdaysBetween(M.from, M.to).map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d); return { a, c, top: a ? a + '/' + c : (holidayName(d) ? 'closed' : d === todayIso ? 'not yet' : (c ? 'none' : '')), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
   return items.length ? columnChart(items, { label: 'Attended and census by weekday, ' + M.name }) : $$('p', { cls: 'note', text: 'No weekdays yet this month.' });
 }
 RENDER.home = async box => {
@@ -592,7 +622,9 @@ RENDER.home = async box => {
     tile('On the census today', fmtN(c.total), c.clinic + ' clinic · ' + c.gaba + ' Gaba/Springs')));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
-  if (F.todayCounts && isWeekday(today0())) { const k = F.todayCounts; if (!k.marked && k.on) item(new Date().getHours() >= 14 ? 'need' : 'watch', new Date().getHours() >= 14 ? 'Needs action' : 'Watch', 'Today’s attendance isn’t marked yet. ' + k.on + ' ' + pl(k.on, 'person is', 'people are') + ' on the PHP and IOP list.', hashFor('today')); else if (k.marked < k.on) item('info', 'Today', k.marked + ' of ' + k.on + ' marked so far today.', hashFor('today')); }
+  const holToday = holidayName(todayIso);
+  if (holToday && F.todayCounts && !F.todayCounts.marked) item('info', 'Closed', 'Today is ' + holToday + '. The clinic is closed, so today isn’t flagged.', hashFor('today'));
+  else if (F.todayCounts && isWeekday(today0())) { const k = F.todayCounts; if (!k.marked && k.on) item(new Date().getHours() >= 14 ? 'need' : 'watch', new Date().getHours() >= 14 ? 'Needs action' : 'Watch', 'Today’s attendance isn’t marked yet. ' + k.on + ' ' + pl(k.on, 'person is', 'people are') + ' on the PHP and IOP list.', hashFor('today')); else if (k.marked < k.on) item('info', 'Today', k.marked + ' of ' + k.on + ' marked so far today.', hashFor('today')); }
   if (S.unmarked.length) item('need', 'Needs action', S.unmarked.length + ' ' + pl(S.unmarked.length, 'weekday', 'weekdays') + ' had people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '. Closed, or not marked.', hashFor('attendance', { p: APP.period }));
   if (S.noCharge) { const top = S.byPayer.filter(r => r.gap).sort((a, b) => b.gap - a.gap)[0]; item('watch', 'Watch', fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet' + (top ? '. Most: ' + top.label + ' (' + top.gap + ')' : '') + '.', hashFor('money', { show: 'noCharge' })); }
   if (F.authEnd.length) item('need', 'Needs action', F.authEnd.length + ' PHP or IOP ' + pl(F.authEnd.length, 'authorization has', 'authorizations have') + ' ended or ' + pl(F.authEnd.length, 'ends', 'end') + ' within 7 days.', hashFor('money', { show: 'authEnd' }));
@@ -600,7 +632,7 @@ RENDER.home = async box => {
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
   if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
   box.append($$('div', { cls: 'grid2' },
-    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: 'Top number: attended / on the census. Weekends are left out: nobody attends on a weekend.' })),
+    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: 'Top number: attended / on the census. Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' "closed" is a clinic holiday: ' + closedLine(D.SM.closed) + '.' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
   // payer table + quick buttons
   const payRows = S.byPayer;
@@ -631,7 +663,9 @@ RENDER.today = async box => {
   box.append($$('div', { cls: 'hrow' }, $$('div', {}, $$('h1', { text: isToday ? 'Today’s check-in' : 'Check-in for ' + longDate(dt) }), $$('p', { cls: 'sub', style: 'margin-bottom:0', text: longDate(dt) + ' · PHP and IOP at CrossHope' + (isToday ? ' · refreshes every 5 minutes' : '') })),
     $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, $$('label', { style: 'font-size:13px;color:var(--text2);display:flex;gap:8px;align-items:center' }, 'Day', di), isToday ? null : $$('a', { cls: 'btn', href: hashFor('today') }, 'Back to today'), lsLink('Open Attendance in LightningStep', '/attendance', 'btn'))));
   box.append($$('div', { cls: 'mt' }));
+  const hol = holidayName(pick);
   if (!isWeekday(dt)) box.append($$('div', { cls: 'info', text: 'That’s a weekend day. PHP and IOP don’t meet on weekends.' }));
+  else if (hol && !day.attended.length) box.append($$('div', { cls: 'info', text: (isToday ? 'Today is ' : 'That day was ') + hol + '. The clinic is closed, so nobody on the list is flagged.' }));
   const totalOn = ['PHP', 'IOP'].reduce((a, p) => a + B[p].marked.length + B[p].open.length, 0), totalMarked = B.PHP.marked.length + B.IOP.marked.length;
   box.append($$('div', { cls: 'tiles' },
     tile('Marked present', fmtN(totalMarked), 'of ' + totalOn + ' on the PHP and IOP list', true),
@@ -641,7 +675,7 @@ RENDER.today = async box => {
   const listCard = prog => { const b = B[prog]; return $$('section', { cls: 'card' }, $$('h2', { text: prog, style: 'margin-bottom:8px' }),
     $$('div', { cls: 'lists' },
       $$('div', {}, $$('div', { style: 'display:flex;gap:8px;align-items:center' }, status('ok', 'Marked present'), $$('b', { text: String(b.marked.length) })), b.marked.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.marked.map(n => $$('li', { text: n }))) : $$('p', { cls: 'note', text: 'Nobody marked yet.' })),
-      $$('div', {}, $$('div', { style: 'display:flex;gap:8px;align-items:center' }, status(b.open.length ? (isToday ? 'watch' : 'need') : 'ok', 'Not marked'), $$('b', { text: String(b.open.length) })), b.open.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.open.map(n => $$('li', { text: n }))) : $$('p', { cls: 'note', text: 'Everyone on the list is marked.' })))); };
+      $$('div', {}, $$('div', { style: 'display:flex;gap:8px;align-items:center' }, status(b.open.length ? (hol && !day.attended.length ? 'info' : isToday ? 'watch' : 'need') : 'ok', 'Not marked'), $$('b', { text: String(b.open.length) })), b.open.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.open.map(n => $$('li', { text: n }))) : $$('p', { cls: 'note', text: 'Everyone on the list is marked.' })))); };
   box.append($$('div', { cls: 'grid2e' }, listCard('PHP'), listCard('IOP')));
   box.append($$('p', { cls: 'note', text: '"Marked present" means someone marked the person attended (in the group or at check-in). "Not marked" can mean absent, or not marked yet. A day with no mark gets no charge.' }));
   box.append(foot('From LightningStep’s Attendance page lists for ' + usDate(dt) + ', CrossHope (location 21). Test patients are left out.'));
@@ -694,7 +728,7 @@ RENDER.attendance = async box => {
     tile('Attended days', fmtN(S.attended), 'Marked present'),
     tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet'),
     tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
-    tile('Weekdays not marked', String(S.unmarked.length), S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every weekday has marks'))));
+    tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''))));
   const dayList = () => { const L = D.att.filter(inP).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name));
     const rows = [['Date', 'Name', 'MRN', 'Program', 'Payer', 'Charged']].concat(L.map(r => [usDate(fromIso(r.date)), r.name, r.mrn, r.program, payerLabel(r.payor), r.charged ? 'Yes' : 'No']));
     download('CrossHope attended days ' + P.from + ' to ' + P.to + '.xlsx', xlsxBytes('Attended days', rows, 'CrossHope attended days, PHP and IOP, ' + P.line), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };
@@ -754,8 +788,9 @@ RENDER.money = async box => {
   const F = followThrough(now, day, summarize(att, [], M.from, M.to, todayIso));
   const noChargeRows = att.filter(r => !r.charged).sort((a, b) => a.date < b.date ? -1 : 1);
   const dayB = day ? checkInBoard(day.enrolled, day.attended) : null; const openToday = dayB ? ['PHP', 'IOP'].flatMap(p => dayB[p].open.map(n => ({ name: n, program: p }))) : [];
+  const holT = holidayName(todayIso); const closedToday = !!holT && !!dayB && !(dayB.PHP.marked.length + dayB.IOP.marked.length);
   const BOX = {
-    today: { kind: new Date().getHours() >= 14 ? 'need' : 'watch', word: 'Today', n: openToday.length, d: 'PHP and IOP not marked today yet', list: () => table(openToday, [{ h: 'Name', v: r => r.name }, { h: 'Program', v: r => r.program }], { empty: 'Everyone on today’s list is marked.' }), more: $$('a', { cls: 'btn small', href: hashFor('today') }, 'Open Today’s check-in') },
+    today: { kind: closedToday ? 'info' : new Date().getHours() >= 14 ? 'need' : 'watch', word: closedToday ? 'Closed' : 'Today', n: closedToday ? 0 : openToday.length, d: closedToday ? 'Clinic closed today: ' + holT : 'PHP and IOP not marked today yet', list: () => table(openToday, [{ h: 'Name', v: r => r.name }, { h: 'Program', v: r => r.program }], { empty: 'Everyone on today’s list is marked.' }), more: $$('a', { cls: 'btn small', href: hashFor('today') }, 'Open Today’s check-in') },
     noCharge: { kind: 'watch', word: 'Watch', n: noChargeRows.length, d: 'Attended days this month with no charge yet', list: () => table(noChargeRows, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }], { maxH: '420px' }), more: lsLink('Charges Dashboard', '/financialdashboard/chargesdashboard') },
     authEnd: { kind: 'need', word: 'Needs action', n: F.authEnd.length, d: 'PHP or IOP authorizations ended or ending within 7 days', list: () => table(F.authEnd, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }, { h: 'Auth through', v: r => r.authTo, nw: true, render: r => shortDate(fromIso(r.authTo)) }, { h: 'Days left', v: r => r.left, r: true, render: r => r.left < 0 ? 'ended ' + (-r.left) + ' d ago' : String(r.left) }], { empty: 'None ending in the next 7 days.' }), more: lsLink('Auth status dashboard', '/authstatusdashboard') },
     authNone: { kind: 'watch', word: 'Watch', n: F.authNone.length, d: 'PHP or IOP with no authorization date on file', list: () => table(F.authNone, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }, { h: 'Started', v: r => r.started, render: r => r.started ? shortDate(fromIso(r.started)) : '' }]), more: $$('p', { cls: 'note', text: 'Original Medicare, private pay, scholarship and grant patients are left out. Some payers may not need an authorization, so this is a list to check, not a list of errors.' }) },

@@ -8,11 +8,12 @@ ceo-dashboard/
   build.js                       joins the parts in a fixed order; --check; stops if @version != VERSION
   package.json                   npm run build | npm run check | npm test
   src/core/header.js             Tampermonkey header, VERSION, settings (location 21, program ids, report 14)
-  src/shared/dates-and-numbers.js  dates, names, test patients, periods, the counting rules (tested)
+  src/shared/dates-and-numbers.js  dates, names, test patients, periods, clinic holidays, the counting rules (tested)
   src/shared/excel-and-csv.js    Excel (.xlsx) and CSV files with no outside code (tested)
   src/core/node-exports.js       node tests stop here
   src/core/data.js               reading LightningStep, read only
   src/core/ui.js                 look and building blocks
+  assets/crosshope-logo-dark.webp.b64  CrossHope's dark logo (249x56 WebP, base64); build.js puts it into ui.js
   src/core/frame.js              the dashboard page: top bar, menu, pages, address (#ceo/<page>?p=<period>)
   src/pages/home.js              Home
   src/pages/today.js             Today's check-in

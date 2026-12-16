@@ -45,7 +45,7 @@ RENDER.attendance = async box => {
     tile('Attended days', fmtN(S.attended), 'Marked present'),
     tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet'),
     tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
-    tile('Weekdays not marked', String(S.unmarked.length), S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every weekday has marks'))));
+    tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''))));
   const dayList = () => { const L = D.att.filter(inP).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name));
     const rows = [['Date', 'Name', 'MRN', 'Program', 'Payer', 'Charged']].concat(L.map(r => [usDate(fromIso(r.date)), r.name, r.mrn, r.program, payerLabel(r.payor), r.charged ? 'Yes' : 'No']));
     download('CrossHope attended days ' + P.from + ' to ' + P.to + '.xlsx', xlsxBytes('Attended days', rows, 'CrossHope attended days, PHP and IOP, ' + P.line), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };

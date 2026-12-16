@@ -17,7 +17,10 @@ const ICON = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
-const LOGO_MARK = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 30 30'); s.setAttribute('width', '30'); s.setAttribute('height', '30'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<rect width="30" height="30" rx="8" fill="#1E3557"/><path d="M15 7v16M7 15h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'; return s; };
+// CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), shrunk to 249x56 WebP.
+// build.js puts it in from assets/crosshope-logo-dark.webp.b64, so nothing loads from outside.
+const LOGO_WEBP = '@@LOGO_WEBP_B64@@';
+const LOGO = () => $$('img', { src: 'data:image/webp;base64,' + LOGO_WEBP, alt: 'CrossHope by Restaura Behavioral Health', width: '125', height: '28', style: 'display:block' });
 
 const CSS = `
 :root{--bg:#F6F7F9;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueH:#1E40AF;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}
@@ -27,7 +30,7 @@ a{color:var(--blue)}a:hover{color:var(--blueH)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none}.brand b{font-size:20px;color:var(--navy);letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:28px;width:auto}
 .chip{font-size:12px;font-weight:600;color:var(--blue);background:var(--blueBg);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .sp{flex:1 1 10px}
 .seg{display:flex;background:var(--hover);border-radius:10px;padding:4px;gap:4px;flex-wrap:wrap}
