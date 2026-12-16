@@ -5,6 +5,7 @@
 - Day-by-day chart: on a full month the top number is attended only (point at a day for the census), so the numbers no longer run together. "none" is in orange. A closed day shows a "Closed" marker instead of bars.
 - Menu icons no longer shrink next to long names (Money and follow-through).
 - Clinic holidays (Mendy's pick): New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving and the day after, Christmas Eve and Christmas. Saturday holidays are kept the Friday before, Sunday holidays the Monday after; Christmas Eve only on a weekday. A holiday with nobody marked shows as "closed" on the chart, isn't counted as a weekday not marked, and today isn't flagged. A holiday with anyone marked present counts as an open day.
+- Fixed: Home's "marked so far today" line counted only the people not yet marked as the day's list (LightningStep's enrolled list drops people once they're marked), so once marking started the line could vanish or show the wrong total. Today's check-in page was already right.
 - Still opens to Home, this month.
 
 ## 0.1.0 (16 Dec 2026)

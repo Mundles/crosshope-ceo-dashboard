@@ -17,7 +17,8 @@ function followThrough(now, day, S) {
     authNone: pi.filter(r => !r.authTo && !authExempt(r.payor)),
     noPayer: now.filter(r => noPayer(r.payor)),
     todayOpen: day ? (day.enrolled.length && !day.attended.length && !holidayName(isoD(today0()))) : false,
-    todayCounts: day ? { on: new Set(day.enrolled.map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
+    // LightningStep's enrolled list drops people once they're marked present, so the day's list is both lists together
+    todayCounts: day ? { on: new Set(day.enrolled.concat(day.attended).map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
     unmarked: S ? S.unmarked : []
   };
 }
