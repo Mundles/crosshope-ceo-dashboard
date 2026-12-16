@@ -36,7 +36,10 @@ function summaryText(P, S, now) {
 }
 function dayChart(SM, M) {
   const todayIso = isoD(today0());
-  const items = weekdaysBetween(M.from, M.to).map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d); return { a, c, top: a ? a + '/' + c : (holidayName(d) ? 'closed' : d === todayIso ? 'not yet' : (c ? 'none' : '')), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
+  const days = weekdaysBetween(M.from, M.to); const crowded = days.length > 13;
+  const items = days.map(d => { const a = SM.attByDay[d] || 0, c = SM.cenByDay[d] || 0, dt = fromIso(d), hol = !a && holidayName(d);
+    return { a, c, closed: !!hol, warn: !a && !hol && d !== todayIso && c > 0, title: longDate(dt) + ': ' + (hol ? 'clinic closed, ' + hol : a + ' attended, ' + c + ' on the census'),
+      top: a ? (crowded ? String(a) : a + '/' + c) : hol ? '' : d === todayIso ? (crowded ? '…' : 'not yet') : (c ? 'none' : ''), x1: DAYS[dt.getDay()].slice(0, 3), x2: String(dt.getDate()) }; });
   return items.length ? columnChart(items, { label: 'Attended and census by weekday, ' + M.name }) : $$('p', { cls: 'note', text: 'No weekdays yet this month.' });
 }
 RENDER.home = async box => {
@@ -61,7 +64,7 @@ RENDER.home = async box => {
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
   if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
   box.append($$('div', { cls: 'grid2' },
-    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: 'Top number: attended / on the census. Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' "closed" is a clinic holiday: ' + closedLine(D.SM.closed) + '.' : '') })),
+    $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: (weekdaysBetween(D.M.from, D.M.to).length > 13 ? 'Top number: attended. Point at a day to see the census too.' : 'Top number: attended / on the census.') + ' Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' Closed: ' + closedLine(D.SM.closed) + '.' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
   // payer table + quick buttons
   const payRows = S.byPayer;

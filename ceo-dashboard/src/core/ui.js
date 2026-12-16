@@ -17,10 +17,10 @@ const ICON = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
-// CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), shrunk to 249x56 WebP.
+// CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), on white, shrunk to 355x80 WebP (sharp at 40 px tall).
 // build.js puts it in from assets/crosshope-logo-dark.webp.b64, so nothing loads from outside.
 const LOGO_WEBP = '@@LOGO_WEBP_B64@@';
-const LOGO = () => $$('img', { src: 'data:image/webp;base64,' + LOGO_WEBP, alt: 'CrossHope by Restaura Behavioral Health', width: '125', height: '28', style: 'display:block' });
+const LOGO = () => $$('img', { src: 'data:image/webp;base64,' + LOGO_WEBP, alt: 'CrossHope by Restaura Behavioral Health', width: '178', height: '40', style: 'display:block' });
 
 const CSS = `
 :root{--bg:#F6F7F9;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueH:#1E40AF;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}
@@ -30,7 +30,7 @@ a{color:var(--blue)}a:hover{color:var(--blueH)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:28px;width:auto}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:40px;width:auto}
 .chip{font-size:12px;font-weight:600;color:var(--blue);background:var(--blueBg);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .sp{flex:1 1 10px}
 .seg{display:flex;background:var(--hover);border-radius:10px;padding:4px;gap:4px;flex-wrap:wrap}
@@ -45,7 +45,7 @@ button,input,select{font:inherit;color:inherit}
 .wrap{display:flex;flex-wrap:wrap;align-items:flex-start}
 nav.side{flex:0 0 252px;max-width:252px;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
 nav.side a{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;color:#374151;text-decoration:none;min-height:42px;white-space:nowrap}
-nav.side a:hover{background:#ECEEF2}
+nav.side a:hover{background:#ECEEF2}nav.side a svg{flex:none}
 nav.side a[aria-current="page"]{background:var(--blueBg);color:var(--blue);font-weight:600}
 nav.side .div{height:1px;background:var(--line);margin:10px 6px}
 nav.side .lbl{padding:4px 14px;font-size:12px;font-weight:600;color:var(--text2)}
@@ -86,7 +86,8 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .quick{display:flex;flex-direction:column;gap:10px}
 .chart{display:flex;align-items:flex-end;gap:8px;height:190px;border-bottom:1px solid var(--line);padding:0 4px;margin-top:14px}
 .chart .col{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.chart .cap{font-size:11px;color:var(--text2);white-space:nowrap}
+.chart .cap{font-size:11px;color:var(--text2);white-space:nowrap;min-height:16px}.chart .cap.warn{color:var(--need);font-weight:600}
+.chart .shut{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--text2);border:1px dashed var(--line2);border-radius:4px;padding:8px 2px;background:var(--soft)}
 .chart .bars{display:flex;align-items:flex-end;gap:3px;height:150px}
 .chart .bar{width:11px;border-radius:3px 3px 0 0}
 .chart.wide .bar{width:26px}
@@ -150,7 +151,7 @@ function columnChart(items, opt) {
   opt = opt || {}; const max = Math.max(1, ...items.map(i => Math.max(i.a, i.c || 0)));
   const h = v => Math.round(150 * v / max) + 'px';
   const chart = $$('div', { cls: 'chart' + (opt.wide ? ' wide' : ''), role: 'img', 'aria-label': opt.label || 'Chart' },
-    items.map(i => $$('div', { cls: 'col' }, $$('div', { cls: 'cap', text: i.top }), $$('div', { cls: 'bars' }, i.c != null ? $$('div', { cls: 'bar', style: 'background:var(--grey);height:' + h(i.c) }) : null, $$('div', { cls: 'bar', style: 'background:' + (i.color || 'var(--blue)') + ';height:' + h(i.a) })))));
+    items.map(i => $$('div', { cls: 'col', title: i.title || null }, $$('div', { cls: 'cap' + (i.warn ? ' warn' : ''), text: i.top }), i.closed ? $$('div', { cls: 'bars' }, $$('div', { cls: 'shut', text: 'Closed' })) : $$('div', { cls: 'bars' }, i.c != null ? $$('div', { cls: 'bar', style: 'background:var(--grey);height:' + h(i.c) }) : null, $$('div', { cls: 'bar', style: 'background:' + (i.color || 'var(--blue)') + ';height:' + h(i.a) })))));
   const labs = $$('div', { cls: 'xlab', 'aria-hidden': 'true' }, items.map(i => $$('div', {}, i.x1, $$('br'), i.x2 || '')));
   return $$('div', {}, chart, labs);
 }
