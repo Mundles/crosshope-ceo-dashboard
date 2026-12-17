@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.6.2
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837).
+// @version      0.6.3
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
@@ -1801,7 +1801,11 @@ function launcher() {
 // ---------- start ----------
 // 0.6.1: after "Sign in again", App Service comes back to /#token=<its session token>. Take that out of the address bar
 // and history at once, and go back to the page the person was on (only the page's name is kept, for this tab).
-if (WEB && /^#token=/.test(location.hash)) { let back = '#ceo'; try { back = sessionStorage.getItem('ceo-after-signin') || back; sessionStorage.removeItem('ceo-after-signin'); } catch (e) { /* storage off */ } if (!/^#ceo(\/[a-z]+)?(\?[\w=&%.-]*)?$/.test(back)) back = '#ceo'; history.replaceState(null, '', location.pathname + back); }
+// (0.6.3: it can also come back to plain "/", seen live 17 Dec; the saved page is used then too.)
+if (WEB) { let back = null; try { back = sessionStorage.getItem('ceo-after-signin'); sessionStorage.removeItem('ceo-after-signin'); } catch (e) { /* storage off */ }
+  if (back && !/^#ceo(\/[a-z]+)?(\?[\w=&%.-]*)?$/.test(back)) back = '#ceo';
+  if (/^#token=/.test(location.hash)) history.replaceState(null, '', location.pathname + (back || '#ceo'));
+  else if (back && (!location.hash || location.hash === '#')) history.replaceState(null, '', location.pathname + back); }
 if (WEB) { buildFrame(); route(); return; }
 // On robots.txt the dashboard runs only when the address ends in #ceo... (other CrossHope tools use robots.txt too).
 if (location.pathname === '/robots.txt') {
