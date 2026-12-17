@@ -1,7 +1,8 @@
 // ---------- checked against Malky's master billing sheet (0.6.0, web app only) ----------
 // Abigail trusts Malky's sheet ("CROSS HOPE" in Malky's OneDrive) as much as LightningStep. The web app's server reads
 // it read only and sends her PHP and IOP lines: { d: date, n: the name as she typed it, p: 'PHP' | 'IOP' | 'PHP or IOP',
-// i: insurance as she typed it, u: true when the date is unclear (3.3 could be March 3 or March 30) }.
+// i: insurance as she typed it, u: true when the date is unclear (3.3 could be March 3 or March 30) }, and in M.other her
+// other lines { d, n, c: the code she typed, like 90837 } so a missing day can say what she logged instead.
 //
 // The rules (Mendy, 17 Dec 2026):
 //  - An attended day in LightningStep is VERIFIED when her sheet has a PHP or IOP line for the same person on the same
@@ -71,7 +72,9 @@ const sameProgram = (ours, theirs) => theirs === 'PHP or IOP' || theirs === ours
 // Checks attended days from..to. Returns counts and the lists the dashboard shows.
 function malkyCheck(att, cen, M, from, to) {
   const through = M && M.enteredThrough; const rows = (M && M.rows) || [];
-  const names = malkyNameMap(rows.map(r => r.n), att.map(r => r.name).concat(cen.map(r => r.name)));
+  const other = (M && M.other) || []; // her other codes that day (90837 and the like), 0.6.2
+  const names = malkyNameMap(rows.map(r => r.n).concat(other.map(r => r.n)), att.map(r => r.name).concat(cen.map(r => r.name)));
+  const otherBy = new Map(); other.forEach(r => { const k = names.get(r.n); if (!k) return; const key = k + '|' + r.d; if (!otherBy.has(key)) otherBy.set(key, []); if (!otherBy.get(key).includes(r.c)) otherBy.get(key).push(r.c); });
   const lsName = new Map(); att.concat(cen).forEach(r => { const k = nameKey(r.name); if (!lsName.has(k)) lsName.set(k, fullName(r.name)); });
   const theirs = new Map(); const inP = d => d >= from && d <= to;
   rows.forEach(r => { if (r.u || !inP(r.d)) return; const k = names.get(r.n); if (!k) return; const key = k + '|' + r.d; if (!theirs.has(key)) theirs.set(key, []); theirs.get(key).push(r); });
@@ -84,7 +87,7 @@ function malkyCheck(att, cen, M, from, to) {
     else if (!lines.length) state = 'missing';
     else state = lines.some(l => sameProgram(r.program, l.p)) ? 'verified' : 'program';
     const line = lines.find(l => sameProgram(r.program, l.p)) || lines[0] || null;
-    days.push({ date: r.date, name: fullName(r.name), key: k, program: r.program, payor: r.payor, state, theirs: line });
+    days.push({ date: r.date, name: fullName(r.name), key: k, program: r.program, payor: r.payor, state, theirs: line, otherCodes: otherBy.get(key) || [] });
     if (line) { const a = payerFamily(r.payor), b = payerFamily(line.i); if (!samePayer(a, b)) { const pk = k + '|' + a + '|' + b; const x = payerDiff.get(pk) || { name: fullName(r.name), ours: payerLabel(r.payor), theirs: line.i, days: 0 }; x.days++; payerDiff.set(pk, x); } }
     if (state !== 'later') { const p = byPerson.get(k) || { verified: 0, checked: 0 }; p.checked++; if (state === 'verified') p.verified++; byPerson.set(k, p); }
   });

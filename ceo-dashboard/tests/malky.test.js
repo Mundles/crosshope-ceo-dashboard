@@ -52,7 +52,7 @@ test('days: verified, not on her sheet, not entered yet, program differs, and he
     { d: '2026-12-02', n: 'drew nobodyknows', p: 'PHP', i: 'bcbs', u: false },    // name not in LightningStep
     { d: '2026-12-01', n: 'avery abbott', p: 'PHP', i: 'Ambetter', u: true },      // unclear date: not counted
     { d: '2026-11-30', n: 'riley dunmore', p: 'IOP', i: 'bcbs', u: false }         // outside the period
-  ] };
+  ], other: [{ d: '2026-12-02', n: 'avery abbot', c: '90837' }, { d: '2026-12-02', n: 'avery abbott', c: '90837' }, { d: '2026-12-02', n: 'jordan barrow', c: '99214' }] };
   const K = C.malkyCheck(att, cen, M, '2026-12-01', '2026-12-31');
   const st = Object.fromEntries(K.days.map(d => [d.date + ' ' + d.name, d.state]));
   assert.deepStrictEqual(st, { '2026-12-01 Avery Abbott': 'verified', '2026-12-02 Avery Abbott': 'missing', '2026-12-01 Jordan Barrow': 'verified', '2026-12-02 Morgan Calloway': 'program', '2026-12-03 Riley Dunmore': 'later' });
@@ -62,6 +62,8 @@ test('days: verified, not on her sheet, not entered yet, program differs, and he
   assert.strictEqual(K.unclear, 1);
   assert.deepStrictEqual(K.payerDiff.map(x => [x.name, x.theirs, x.days]), [['Morgan Calloway', 'AR Total care', 1]]);
   assert.deepStrictEqual(K.byPerson.get('avery abbott'), { verified: 1, checked: 2 });
+  // what she logged instead that day (once, however she spelled the name)
+  assert.deepStrictEqual(K.days.find(d => d.state === 'missing').otherCodes, ['90837']);
   // nothing entered yet: every day waits, none is missing
   const K0 = C.malkyCheck(att, cen, { enteredThrough: null, rows: [] }, '2026-12-01', '2026-12-31');
   assert.strictEqual(K0.n.later, 5); assert.strictEqual(K0.n.missing, 0);

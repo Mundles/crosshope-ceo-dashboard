@@ -74,8 +74,8 @@ function malkyCard(K, M, P) {
   const dateCol = { h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, nameCol = { h: 'Name', v: r => r.name, w: '30%' };
   const miss = K.days.filter(d => d.state === 'missing'), prog = K.days.filter(d => d.state === 'program');
   card.append(...[ // (append() would print "null" for a list that's empty)
-    sec('mk-missing', 'Attended in LightningStep, not on Malky’s sheet yet', miss, [nameCol, dateCol, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }],
-      'Marked attended in LightningStep, on a date she has already entered, but her sheet has no PHP or IOP line for this person that day. She may still be waiting on something, or it was missed.'),
+    sec('mk-missing', 'Attended in LightningStep, not on Malky’s sheet yet', miss, [nameCol, dateCol, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }, { h: 'Her sheet that day', v: r => r.otherCodes.join(', '), render: r => r.otherCodes.length ? r.otherCodes.join(', ') : 'Nothing' }],
+      'Marked attended in LightningStep, on a date she has already entered, but her sheet has no PHP or IOP line for this person that day. "Her sheet that day" shows anything else she logged for them (90837 is an individual therapy session). Otherwise she may still be waiting on something, or it was missed.'),
     sec('mk-extra', 'On Malky’s sheet, not marked attended in LightningStep', K.extra, [nameCol, dateCol, { h: 'As she wrote it', v: r => r.theirName }, { h: 'Her program', v: r => r.program }, { h: 'Why', v: r => r.why }],
       'She has a PHP or IOP line, but LightningStep has no attended mark for that person that day. Either the day wasn’t marked in LightningStep, or her line has the wrong date.'),
     sec('mk-program', 'Program differs', prog, [nameCol, dateCol, { h: 'LightningStep', v: r => r.program }, { h: 'Malky’s sheet', v: r => r.theirs ? r.theirs.p : '' }]),
