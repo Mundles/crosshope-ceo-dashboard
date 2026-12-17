@@ -16,6 +16,11 @@ const API = '/api/ls';
 async function webFetch(u, init) {
   const r = await fetch(u, Object.assign({ credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }, init));
   if (r.status === 401 || r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400)) throw new SignedOut(); // sent to Microsoft sign-in
+  // 0.5.1: when the Microsoft sign-in has ended, App Service answers with its own page ("Redirecting to…", 200) or a
+  // bare 403. The dashboard's server only ever answers JSON or plain text, so an HTML page or a 403 with no JSON
+  // means "sign in again", not a LightningStep problem.
+  const ct = r.headers.get('content-type') || '';
+  if (/text\/html/i.test(ct) || ((r.status === 401 || r.status === 403) && !/json/i.test(ct))) throw new SignedOut();
   if (!r.ok) { let m = r.status + ' on ' + u.replace(API, '').split('?')[0]; try { const j = await r.clone().json(); if (j && j.problem) m = j.problem; } catch (e) { /* not JSON */ } throw new Error(m); }
   return r;
 }

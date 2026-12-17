@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.5.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure.
+// @version      0.5.1
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
