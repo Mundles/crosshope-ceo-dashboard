@@ -1005,7 +1005,8 @@ RENDER.census = async box => {
   const inP = r => { const p = clinicProgram(r.program); return p && st.programs.includes(p); };
   const admP = adm.filter(inP); const admBy = {}; admP.forEach(r => { const p = clinicProgram(r.program); admBy[p] = (admBy[p] || 0) + 1; });
   const groupProgs = ['PHP', 'IOP'].filter(p => st.programs.includes(p));
-  const AR = att ? buildReport(att[0], att[1], { from: st.from, to: st.to, programs: groupProgs, by: 'program' }).total : null;
+  // attendance rate, same rule as the Attendance page: attended days / census days on weekdays that have marks
+  const AR = att ? summarize(att[0].filter(r => groupProgs.includes(r.program)), att[1].filter(r => groupProgs.includes(r.program)), st.from, st.to, todayIso) : null;
   const peopleBy = {}; Object.keys(S.byProgram).forEach(p => { peopleBy[p] = S.byProgram[p].people; });
   const partW = S.perWeek.partial ? 'Part of one week (no whole week in these dates)' : 'Over ' + S.perWeek.n + ' whole ' + pl(S.perWeek.n, 'week', 'weeks') + ', Monday to Sunday';
   const partM = S.perMonth.partial ? 'Part of a month (no whole month in these dates)' : 'Over ' + S.perMonth.n + ' whole ' + pl(S.perMonth.n, 'month', 'months');
@@ -1018,7 +1019,7 @@ RENDER.census = async box => {
     tile('Average stay', T.avg == null ? '—' : days1(T.avg), T.counted ? T.counted + ' ' + pl(T.counted, 'discharge', 'discharges') + ' · whole stay ' + days1(T.whole.avg) : 'Nobody discharged in these dates'),
     tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates'),
     tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below'),
-    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.att) + ' attended of ' + fmtN(AR.cen) + ' census days on marked weekdays') : 'Only PHP and IOP have group attendance')));
+    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.attended) + ' attended of ' + fmtN(AR.rateBase) + ' weekday census days') : 'Only PHP and IOP have group attendance')));
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
