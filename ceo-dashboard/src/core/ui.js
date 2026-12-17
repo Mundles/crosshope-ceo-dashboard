@@ -6,6 +6,8 @@ const $$ = (t, a, ...kids) => {
   kids.flat(9).forEach(c => { if (c == null || c === false) return; e.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c); });
   return e;
 };
+// 0.5.2: the browser-tab icon, the logo's star on navy (ceo-dashboard/assets/app-icon-small.svg; build.js fills it in).
+const STAR_ICON_SVG = '@@STAR_ICON_SVG@@';
 const svgIcon = (d, size) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 18); s.setAttribute('height', size || 18); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; };
 const ICON = {
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',

@@ -42,7 +42,10 @@ const logo = fs.readFileSync(path.join(here, 'assets', 'crosshope-logo-dark.webp
 if (!/^[A-Za-z0-9+/]+=*$/.test(logo) || !logo.startsWith('UklGR')) { console.error('assets/crosshope-logo-dark.webp.b64 is not a base64 WebP'); process.exit(1); }
 const joined = PARTS.map(p => fs.readFileSync(path.join(here, 'src', p), 'utf8')).join('');
 if (joined.split('@@LOGO_WEBP_B64@@').length !== 2) { console.error('The logo placeholder must appear once, in core/ui.js'); process.exit(1); }
-const built = joined.replace('@@LOGO_WEBP_B64@@', () => logo);
+const star = fs.readFileSync(path.join(here, 'assets', 'app-icon-small.svg'), 'utf8').trim();
+if (!/^<svg [^>]*>[\s\S]*<\/svg>$/.test(star) || /'|\n/.test(star)) { console.error('assets/app-icon-small.svg must be one line of SVG with no single quotes'); process.exit(1); }
+if (joined.split('@@STAR_ICON_SVG@@').length !== 2) { console.error('The tab-icon placeholder must appear once, in core/ui.js'); process.exit(1); }
+const built = joined.replace('@@LOGO_WEBP_B64@@', () => logo).replace('@@STAR_ICON_SVG@@', () => star);
 
 const all = [];
 (function walk(dir, rel) {

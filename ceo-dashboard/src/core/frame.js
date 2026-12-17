@@ -29,7 +29,7 @@ function buildFrame() {
   document.title = 'CEO Dashboard · CrossHope';
   if (!WEB) { // the web app's own page already has its head (icons, home-screen settings)
     document.head.innerHTML = '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CEO Dashboard · CrossHope</title>';
-    const fav = document.createElement('link'); fav.rel = 'icon'; fav.href = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#1E3557"/><path d="M15 7v16M7 15h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>'); document.head.append(fav);
+    const fav = document.createElement('link'); fav.rel = 'icon'; fav.type = 'image/svg+xml'; fav.href = 'data:image/svg+xml,' + encodeURIComponent(STAR_ICON_SVG); document.head.append(fav);
   }
   document.head.append($$('style', {}, CSS));
   document.body.innerHTML = ''; document.body.removeAttribute('style');

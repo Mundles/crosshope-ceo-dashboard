@@ -42,7 +42,7 @@ RENDER.attendance = async box => {
   box.append($$('h1', { text: 'Attendance' }), $$('p', { cls: 'sub', text: 'PHP and IOP at CrossHope · ' + P.label + ': ' + P.line }));
   box.append($$('div', { cls: 'info' }, $$('b', { text: 'Attended days' }), ' are days someone was marked present: days delivered, the number to use for sessions and revenue. ', $$('b', { text: 'Census days' }), ' are days someone was admitted, weekends included.'));
   box.append($$('div', { cls: 'tiles' },
-    tile('Attended days', fmtN(S.attended), 'Marked present', false, cmpSlot('att')),
+    tile('Attended days', fmtN(S.attended), 'Marked present', true, cmpSlot('att')),
     tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet', false, cmpSlot('ppl')),
     tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, cmpSlot('rate')),
     tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''), false, cmpSlot('unm'))));
