@@ -15,7 +15,8 @@ function followThrough(now, day, S) {
   return {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),
     authNone: pi.filter(r => !r.authTo && !authExempt(r.payor)),
-    noPayer: now.filter(r => noPayer(r.payor)),
+    // 0.3.1 (review): clinic only; the Gaba/Springs homes have their own billing flow
+    noPayer: now.filter(r => noPayer(r.payor) && !/gaba|springs/i.test(r.program)),
     todayOpen: day ? (day.enrolled.length && !day.attended.length && !holidayName(isoD(today0()))) : false,
     // LightningStep's enrolled list drops people once they're marked present, so the day's list is both lists together
     todayCounts: day ? { on: new Set(day.enrolled.concat(day.attended).map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
@@ -27,11 +28,11 @@ function summaryText(P, S, now) {
   const c = censusSplit(now); const top = S.byPayer.slice(0, 5).map(r => r.label + ' ' + r.att).join(', ');
   return ['CrossHope PHP and IOP, ' + P.line + ' (as of ' + usDate(new Date()) + ' ' + time12(new Date()) + '):',
     'Attended days: ' + fmtN(S.attended) + (S.byProgram.length ? ' (' + S.byProgram.map(r => r.key + ' ' + r.att).join(', ') + ')' : '') + ', ' + S.people + ' ' + pl(S.people, 'person', 'people') + '.',
-    'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.attended, S.rateBase) + ' of weekday census days (' + S.attended + ' of ' + S.rateBase + ')') + '.',
+    'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.rateAtt, S.rateBase) + ' of weekday census days on finished days (' + S.rateAtt + ' of ' + S.rateBase + ')') + '.',
     'No charge yet: ' + fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day', 'days') + '.',
     S.unmarked.length ? 'Weekdays with people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '.' : null,
     S.closed.length ? 'Clinic closed: ' + closedLine(S.closed) + '.' : null,
-    'On the census today: ' + c.total + ' (' + c.clinic + ' clinic, ' + c.gaba + ' Gaba/Springs).',
+    'On the clinic census today: ' + c.clinic + ' (plus ' + c.gaba + ' at the Gaba/Springs nursing homes).',
     top ? 'Attended days by payer: ' + top + '.' : null,
     'Source: LightningStep (attended days are days marked present; census days are days admitted).'].filter(Boolean).join('\n');
 }
@@ -50,9 +51,9 @@ RENDER.home = async box => {
   box.append($$('h1', { text: greeting() }), $$('p', { cls: 'sub', text: longDate(today0()) + ' · CrossHope clinic, PHP and IOP · ' + P.line + (S.todayOpen && P.key !== 'yesterday' && P.key !== 'last' ? ' (today not marked yet)' : '') }));
   box.append($$('div', { cls: 'tiles' },
     tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : '')),
-    tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
     tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge'),
-    tile('On the census today', fmtN(c.total), c.clinic + ' clinic · ' + c.gaba + ' Gaba/Springs')));
+    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes')));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
   const holToday = holidayName(todayIso);
@@ -61,7 +62,7 @@ RENDER.home = async box => {
   if (S.unmarked.length) item('need', 'Needs action', S.unmarked.length + ' ' + pl(S.unmarked.length, 'weekday', 'weekdays') + ' had people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '. Closed, or not marked.', hashFor('attendance', { p: APP.period }));
   if (S.noCharge) { const top = S.byPayer.filter(r => r.gap).sort((a, b) => b.gap - a.gap)[0]; item('watch', 'Watch', fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet' + (top ? '. Most: ' + top.label + ' (' + top.gap + ')' : '') + '.', hashFor('money', { show: 'noCharge' })); }
   if (F.authEnd.length) item('need', 'Needs action', F.authEnd.length + ' PHP or IOP ' + pl(F.authEnd.length, 'authorization has', 'authorizations have') + ' ended or ' + pl(F.authEnd.length, 'ends', 'end') + ' within 7 days.', hashFor('money', { show: 'authEnd' }));
-  if (F.noPayer.length) item('watch', 'Watch', F.noPayer.length + ' ' + pl(F.noPayer.length, 'person', 'people') + ' on today’s census ' + pl(F.noPayer.length, 'has', 'have') + ' no payer set.', hashFor('money', { show: 'noPayer' }));
+  if (F.noPayer.length) item('watch', 'Watch', F.noPayer.length + ' ' + pl(F.noPayer.length, 'person', 'people') + ' on today’s clinic census ' + pl(F.noPayer.length, 'has', 'have') + ' no payer set.', hashFor('money', { show: 'noPayer' }));
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
   if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
   box.append($$('div', { cls: 'grid2' },

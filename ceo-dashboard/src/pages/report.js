@@ -39,7 +39,7 @@ RENDER.report = async box => {
     out.append(loadingBox()); runBtn.disabled = true;
     try {
       const [att, cen] = await Promise.all([attendedRows(o.from, o.to), censusRows(o.from, o.to)]);
-      const R = buildReport(att, cen, o); last = { o, R }; out.innerHTML = '';
+      const R = buildReport(att, cen, Object.assign({ todayIso: isoD(today0()) }, o)); last = { o, R }; out.innerHTML = '';
       const head = SPLITS.find(s => s[0] === o.by)[1];
       const cols = [{ h: head, v: r => o.by === 'payer' || o.by === 'program' || o.by === 'person' ? r.label : r.key, render: r => r.label, w: '30%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'People', v: r => r.ppl, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'Charged', v: r => r.chg, r: true }, { h: 'No charge yet', v: r => r.gap, r: true }];
       const T = R.total; const totRate = T.rate == null ? '—' : Math.round(100 * T.rate) + '%';

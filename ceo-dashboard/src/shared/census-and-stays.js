@@ -99,13 +99,14 @@ function censusTodayStats(rows, opt) {
   sortGroups(rowsOut, g, r => r.people);
   const byProgram = {}; progs.forEach(p => { byProgram[p] = new Set(R.filter(r => r.program === p).map(r => r.client)).size; });
   const t = opt.todayIso ? fromIso(opt.todayIso) : today0();
-  const since = R.map(r => fromIso(r.started)).filter(d => d && d <= t).map(d => dayDiff(t, d));
-  return { people: total, rows: rowsOut, byProgram, daysSoFar: since.length ? since.reduce((s, n) => s + n, 0) / since.length : null, daysSoFarN: since.length };
+  const sinceOf = L => L.map(r => fromIso(r.started)).filter(d => d && d <= t).map(d => dayDiff(t, d));
+  const since = sinceOf(R); const soFarBy = {}; progs.forEach(p => { const L = sinceOf(R.filter(r => r.program === p)); soFarBy[p] = { avg: avgOf(L), n: L.length }; });
+  return { people: total, rows: rowsOut, byProgram, soFarBy, daysSoFar: avgOf(since), daysSoFarN: since.length };
 }
 // Length of stay from discharges ({date, admitted, client, program, type}): days from admission to discharge, by program.
 // Same-day stays (admitted and discharged the same day, usually a correction) are counted but left out of the averages.
-// Whole stay joins a "Transfer to Different Level of Care" discharge with the next admission of the same person (within
-// 3 days), so a PHP stay that steps down to IOP counts once, from the PHP admission to the final discharge.
+// (0.3.0 also joined a "Transfer to Different Level of Care" discharge with the next admission into one "whole stay".
+// The review found none joined on real data: most of those transfers go to care outside CrossHope. Taken out.)
 const isTransferType = t => /transfer/i.test(stripTags(t));
 const avgOf = L => L.length ? L.reduce((s, n) => s + n, 0) / L.length : null;
 const medianOf = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
@@ -116,19 +117,11 @@ function stayStats(dcs, opt) {
   const inR = all.filter(d => inside(d.date, opt.from, opt.to) && progs.includes(d.prog));
   const counted = inR.filter(d => d.los > 0);
   const byProgram = {}; progs.forEach(p => { const L = counted.filter(d => d.prog === p).map(d => d.los); byProgram[p] = { n: inR.filter(d => d.prog === p).length, counted: L.length, avg: avgOf(L), median: medianOf(L) }; });
-  const startOf = d => {
-    let cur = d, start = fromIso(d.admitted), progsSeen = [d.prog];
-    for (let i = 0; i < 10; i++) {
-      const a = fromIso(cur.admitted);
-      const prev = all.filter(t => t !== cur && t.client && t.client === cur.client && isTransferType(t.type) && t.date <= cur.admitted && dayDiff(a, fromIso(t.date)) <= 3).sort((x, y) => x.date < y.date ? 1 : -1)[0];
-      if (!prev) break; cur = prev; start = fromIso(prev.admitted); progsSeen.push(prev.prog);
-    }
-    return { start, progsSeen };
-  };
-  const whole = inR.filter(d => !isTransferType(d.type)).map(d => { const s = startOf(d); return { los: dayDiff(fromIso(d.date), s.start), joined: s.progsSeen.length > 1 }; }).filter(w => w.los > 0);
   const types = {}; inR.forEach(d => { const k = isTransferType(d.type) ? 'Moved to another level of care' : (stripTags(d.type).replace(/^discharge\s+/i, '') || 'Type not set'); types[k] = (types[k] || 0) + 1; });
   const L = counted.map(d => d.los);
-  return { discharges: inR.length, counted: counted.length, sameDay: inR.length - counted.length, avg: avgOf(L), median: medianOf(L), byProgram, whole: { n: whole.length, joined: whole.filter(w => w.joined).length, avg: avgOf(whole.map(w => w.los)), median: medianOf(whole.map(w => w.los)) }, types };
+  return { discharges: inR.length, counted: counted.length, sameDay: inR.length - counted.length, avg: avgOf(L), median: medianOf(L), byProgram, types };
 }
+// One average for a set of programs from stayStats' byProgram (weighted by the stays counted)
+function stayAvgFor(T, progs) { let n = 0, sum = 0; progs.forEach(p => { const b = T.byProgram[p]; if (b && b.avg != null) { n += b.counted; sum += b.avg * b.counted; } }); return n ? { avg: sum / n, n } : { avg: null, n: 0 }; }
 const days1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US') + ' ' + pl(Math.round(n * 10) / 10, 'day', 'days');
 const dec1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

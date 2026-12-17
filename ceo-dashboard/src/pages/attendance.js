@@ -29,7 +29,7 @@ function trendCard() {
     body.append($$('div', { class: 'mt' }), table(rows.slice().reverse(), [
       { h: 'Month', v: m => m.from, render: m => m.name + ' ' + m.year + (m.current ? ' (so far)' : ''), w: '26%' },
       { h: 'Attended days', v: m => m.S.attended, r: true }, { h: 'People', v: m => m.S.people, r: true }, { h: 'Census days', v: m => m.S.census, r: true },
-      { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.attended, m.S.rateBase) },
+      { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.rateAtt, m.S.rateBase) },
       { h: 'Charged', v: m => m.S.charged, r: true }, { h: 'Weekdays not marked', v: m => m.S.unmarked.length, r: true, render: m => m.S.unmarked.length ? $$('span', { cls: 'warn', title: m.S.unmarked.join(', '), text: String(m.S.unmarked.length) }) : '0' }], { noSort: true }));
     body.append($$('p', { cls: 'note', text: 'Last full month: ' + fmtN(prev) + ' attended days. This month so far: ' + fmtN(cur) + '. "Showed up" counts only weekdays that have marks, so a closed day doesn’t pull it down.' }));
   }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Refresh.' : 'The 6-month trend didn’t load: ' + e.message })); } });
@@ -44,14 +44,14 @@ RENDER.attendance = async box => {
   box.append($$('div', { cls: 'tiles' },
     tile('Attended days', fmtN(S.attended), 'Marked present'),
     tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet'),
-    tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
     tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''))));
   const dayList = () => { const L = D.att.filter(inP).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name));
     const rows = [['Date', 'Name', 'MRN', 'Program', 'Payer', 'Charged']].concat(L.map(r => [usDate(fromIso(r.date)), r.name, r.mrn, r.program, payerLabel(r.payor), r.charged ? 'Yes' : 'No']));
     download('CrossHope attended days ' + P.from + ' to ' + P.to + '.xlsx', xlsxBytes('Attended days', rows, 'CrossHope attended days, PHP and IOP, ' + P.line), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };
-  box.append($$('section', { cls: 'card mt' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'By program, ' + P.label.toLowerCase() }), $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, $$('button', { cls: 'btn small', type: 'button', onclick: dayList }, 'Download the day list (Excel)'), lsLink('Open the report in LightningStep', '/custom_report/view/' + ATTENDED_REPORT))),
+  box.append($$('section', { cls: 'card mt' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'By program, ' + P.label.toLowerCase() }), $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, $$('button', { cls: 'btn small', type: 'button', title: 'This file has patient names and MRNs. Keep it inside CrossHope.', onclick: dayList }, 'Day list with names (Excel)'), lsLink('Open the report in LightningStep', '/custom_report/view/' + ATTENDED_REPORT))),
     table(S.byProgram, [{ h: 'Program', v: r => r.label, w: '24%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'People', v: r => r.ppl, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'Charged', v: r => r.chg, r: true }, { h: 'No charge yet', v: r => r.gap, r: true }],
-      { foot: ['Total', S.attended, S.people, S.census, S.rate == null ? '—' : pct(S.attended, S.rateBase), S.charged, S.noCharge], empty: 'No PHP or IOP days in this period yet.' }),
+      { foot: ['Total', S.attended, S.people, S.census, S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.charged, S.noCharge], empty: 'No PHP or IOP days in this period yet.' }),
     S.noCharge ? $$('p', { cls: 'note', text: fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet (' + S.byProgram.filter(r => r.gap).map(r => r.key + ' ' + r.gap).join(', ') + ').' }) : null));
   box.append(trendCard());
   box.append($$('div', { cls: 'grid2e' }, censusCard(now), payerMixCard(now)));
@@ -63,7 +63,7 @@ RENDER.attendance = async box => {
       $$('div', {}, $$('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Admitted (' + adm.length + ')' }), table(adm, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name, render: r => r.client ? $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) : r.name }, { h: 'Program', v: r => r.program }, { h: 'Referral', v: r => r.referral }], { sortI: 0, dir: -1, maxH: '380px', empty: 'Nobody admitted in this period.' })),
       $$('div', {}, $$('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Discharged (' + dc.length + ')' }), table(dc, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name, render: r => r.client ? $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) : r.name }, { h: 'Program', v: r => r.program }, { h: 'Type', v: r => r.type.replace(/^Discharge /, '') }], { sortI: 0, dir: -1, maxH: '380px', empty: 'Nobody discharged in this period.' })))));
   // people in the period
-  const people = buildReport(D.att, D.cen, { from: P.from, to: P.to, by: 'person' }).rows;
+  const people = buildReport(D.att, D.cen, { from: P.from, to: P.to, by: 'person', todayIso: isoD(today0()) }).rows;
   box.append($$('details', { cls: 'card mt more' }, $$('summary', { text: 'Everyone in PHP or IOP, ' + P.label.toLowerCase() + ' (' + people.length + ')' }), $$('div', { class: 'mt' }),
     table(people, [{ h: 'Name', v: r => r.label, w: '34%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'No charge yet', v: r => r.gap, r: true }], { maxH: '480px' })));
   box.append(foot('From LightningStep, CrossHope (location 21). Attended days: report 14. Census days: census by date range. Census today and payer mix: the Home page census (primary payer on each row). Admissions and discharges: the admissions dashboard. Test patients are left out.'));

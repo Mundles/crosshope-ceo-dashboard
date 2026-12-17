@@ -8,6 +8,7 @@ function censusState() {
   const pg = (P.get('pg') || '').split(',').filter(x => CLINIC_PROGRAMS.includes(x)); st.programs = pg.length ? CLINIC_PROGRAMS.filter(p => pg.includes(p)) : CLINIC_PROGRAMS.slice();
   if (st.r === 'dates') { st.from = P.get('from'); st.to = P.get('to'); const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || ''); if (!ok(st.from) || !ok(st.to) || st.from > st.to || dayDiff(fromIso(st.to), fromIso(st.from)) > 400) st.r = 'month'; }
   if (st.r !== 'today' && st.r !== 'dates') Object.assign(st, quickRange(st.r));
+  if (st.to && st.to > isoD(today0())) st.to = isoD(today0()); // nothing after today is counted, so it isn't shown either
   const g = CGROUPS[st.by]; if ((st.r === 'today' && g.range) || (st.r !== 'today' && g.today)) st.by = 'program';
   return st;
 }
@@ -53,6 +54,18 @@ function groupNote(by, rows) {
   return '';
 }
 
+// Day programs (PHP, IOP) and long-running ones (OP, OBOT/OP) are kept apart: one blended average would mean nothing.
+function soFarTile(S, progs) {
+  const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs;
+  let n = 0, sum = 0; lead.forEach(p => { const b = S.soFarBy[p]; if (b && b.avg != null) { n += b.n; sum += b.avg * b.n; } });
+  const rest = progs.filter(p => lead.indexOf(p) < 0 && S.soFarBy[p] && S.soFarBy[p].avg != null).map(p => p + ' ' + Math.round(S.soFarBy[p].avg));
+  return tile('Days in care so far' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), n ? String(Math.round(sum / n)) : '—', 'Average since program admission' + (rest.length ? ' · ' + rest.join(' · ') + ' days' : ', ' + n + ' ' + pl(n, 'person', 'people')));
+}
+function stayTile(T, progs) {
+  const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs, A = stayAvgFor(T, lead);
+  const rest = progs.filter(p => lead.indexOf(p) < 0 && T.byProgram[p] && T.byProgram[p].avg != null).map(p => p + ' ' + Math.round(T.byProgram[p].avg));
+  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates');
+}
 RENDER.census = async box => {
   const st = censusState(); const todayIso = isoD(today0()); const isToday = st.r === 'today';
   const g = CGROUPS[st.by]; const progText = st.programs.length === CLINIC_PROGRAMS.length ? 'All clinic programs' : st.programs.join(', ');
@@ -70,7 +83,7 @@ RENDER.census = async box => {
       tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true),
       tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today'),
       tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today'),
-      tile('Days in care so far', S.daysSoFar == null ? '—' : String(Math.round(S.daysSoFar)), 'Average since program admission, ' + S.daysSoFarN + ' ' + pl(S.daysSoFarN, 'person', 'people'))));
+      soFarTile(S, st.programs)));
     const cols = [{ h: g.label, v: r => r.label, w: '34%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
     if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText });
     const title = 'CrossHope census today (' + usDate(today0()) + ') by ' + g.label.toLowerCase();
@@ -107,25 +120,25 @@ RENDER.census = async box => {
     tile('Average people per week', dec1(S.perWeek.avg), partW),
     tile('Average people per month', dec1(S.perMonth.avg), partM)));
   box.append($$('div', { cls: 'tiles mt' },
-    tile('Average stay', T.avg == null ? '—' : days1(T.avg), T.counted ? T.counted + ' ' + pl(T.counted, 'discharge', 'discharges') + ' · whole stay ' + days1(T.whole.avg) : 'Nobody discharged in these dates'),
+    stayTile(T, st.programs),
     tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates'),
     tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below'),
-    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.attended) + ' attended of ' + fmtN(AR.rateBase) + ' weekday census days') : 'Only PHP and IOP have group attendance')));
+    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance')));
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
-  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
+  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }].concat(ra ? [] : [{ h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }]);
   if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText });
   const title = 'CrossHope census ' + rangeLine(st) + ' by ' + g.label.toLowerCase() + ' (' + progText + ')';
-  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ['Average stay (days)', T.avg == null ? '' : r1(T.avg)], ['Average whole stay (days)', T.whole.avg == null ? '' : r1(T.whole.avg)], ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : '']];
-  const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census', 'Share'].concat(st.by !== 'program' ? ['By program (people)'] : [])]
-    .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc), { pct: r1(r.share * 100) / 100 }].concat(st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc), { pct: 1 }]], keyRows());
+  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
+  const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census'].concat(ra ? [] : ['Share'], st.by !== 'program' ? ['By program (people)'] : [])]
+    .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc)].concat(ra ? [] : [{ pct: r1(r.share * 100) / 100 }], st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc)].concat(ra ? [] : [{ pct: 1 }])], keyRows());
   const fname = 'CrossHope census by ' + g.label.toLowerCase() + ' ' + st.from + ' to ' + S.to;
   const chart = ra ? columnChart(S.rows.map(r => ({ a: r.adc, top: dec1(r.adc), x1: st.by === 'week' ? shortDate(fromIso(r.key)) : MONTHS[fromIso(r.key + '-01').getMonth()].slice(0, 3), x2: r.people + ' ' + pl(r.people, 'person', 'people'), title: r.label + ': average daily census ' + dec1(r.adc) + ', ' + r.people + ' people' })), { wide: S.rows.length <= 8, label: 'Average daily census by ' + st.by })
     : hbars(S.rows.slice(0, 12).map(r => [r.label, r.days]));
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'Census by ' + g.label.toLowerCase() }), exportButtons(fname, title, 'Census', asRows)),
-      table(S.rows, cols, { foot: ['Total', fmtN(S.people), fmtN(S.days), dec1(S.adc), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these dates and programs.', maxH: '560px' }),
+      table(S.rows, cols, { foot: ['Total', fmtN(S.people), fmtN(S.days), dec1(S.adc)].concat(ra ? [] : ['100%'], st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these dates and programs.', maxH: '560px' }),
       $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'Average daily census is census days divided by calendar days' + (ra ? ' in that ' + st.by : '') + '. People are counted once in the total even when they show in more than one row. The files hold counts only, no patient names.' })),
     $$('section', { cls: 'card' }, $$('h2', { text: ra ? 'Average daily census by ' + st.by : 'Census days by ' + g.label.toLowerCase() }), chart)));
 
@@ -136,7 +149,6 @@ RENDER.census = async box => {
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('h2', { text: 'Length of stay' }),
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
-      $$('p', { cls: 'note', text: 'Whole stay, with moves to another level of care joined (like PHP then IOP): ' + days1(T.whole.avg) + ' on average over ' + T.whole.n + ' ' + pl(T.whole.n, 'stay', 'stays') + (T.whole.joined ? ', ' + T.whole.joined + ' of them joined' : '') + '.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
   box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.'));

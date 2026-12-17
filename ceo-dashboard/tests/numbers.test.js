@@ -102,3 +102,16 @@ test('clinic holidays and closed days', () => {
   const R = C.buildReport(att, cen, { from: '2026-11-23', to: '2026-11-27', by: 'day' });
   assert.deepStrictEqual(R.rows.map(r => r.label), ['Mon Nov 23', 'Tue Nov 24', 'Wed Nov 25', 'Thu Nov 26 · Closed, Thanksgiving', 'Fri Nov 27 · Closed, Day after Thanksgiving']);
 });
+test('attendance rate leaves today out until it is over (0.3.1 review)', () => {
+  const cen = [], att = [];
+  ['2026-12-15', '2026-12-16'].forEach(d => ['A', 'B', 'C', 'D'].forEach(p => cen.push({ date: d, mrn: p, name: p + ' Person', program: 'PHP', payor: 'X' })));
+  ['A', 'B', 'C'].forEach(p => att.push({ date: '2026-12-15', mrn: p, name: p + ' Person', program: 'PHP', payor: 'X', charged: false }));
+  att.push({ date: '2026-12-16', mrn: 'A', name: 'A Person', program: 'PHP', payor: 'X', charged: false }); // 1 of 4 marked so far today
+  const S = C.summarize(att, cen, '2026-12-15', '2026-12-16', '2026-12-16');
+  assert.deepStrictEqual([S.attended, S.rateAtt, S.rateBase, S.rate], [4, 3, 4, 0.75]);
+  assert.strictEqual(S.byProgram[0].rate, 0.75);
+  const R = C.buildReport(att, cen, { from: '2026-12-15', to: '2026-12-16', by: 'program', todayIso: '2026-12-16' });
+  assert.deepStrictEqual([R.total.att, R.total.rate], [4, 0.75]);
+  // the next day, the 16th counts
+  assert.strictEqual(C.summarize(att, cen, '2026-12-15', '2026-12-16', '2026-12-17').rate, 0.5);
+});

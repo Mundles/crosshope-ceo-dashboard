@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.3.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate).
+// @version      0.3.1
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization).
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -21,7 +21,7 @@
 const IN_NODE = typeof window === 'undefined';
 if (!IN_NODE && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
@@ -119,13 +119,16 @@ function summarize(att, cen, from, to, todayIso) {
   const closed = wd.filter(d => !markedDays.has(d) && holidayName(d));
   const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d) && !holidayName(d));
   const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0 && !holidayName(todayIso);
-  const rateBase = C.filter(r => markedDays.has(r.date)).length;
+  // The rate counts finished days only: today is left out until it's over (one mark this morning would otherwise put
+  // all of today's census in the count). Weekdays with nobody marked are left out too; they're listed in unmarked.
+  const rateDays = new Set([...markedDays].filter(d => !todayIso || d < todayIso));
+  const rateBase = C.filter(r => rateDays.has(r.date)).length, rateAtt = A.filter(r => rateDays.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
   return {
     from, to, attended: A.length, people: distinct(A, r => r.mrn), charged, noCharge: A.length - charged,
-    census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rate: rateBase ? A.length / rateBase : null,
+    census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rateAtt, rate: rateBase ? rateAtt / rateBase : null,
     unmarked, closed, todayOpen, attByDay, cenByDay, weekdays: wd,
-    byProgram: groupRows(A, C, 'program', markedDays), byPayer: groupRows(A, C, 'payer', markedDays)
+    byProgram: groupRows(A, C, 'program', rateDays), byPayer: groupRows(A, C, 'payer', rateDays)
   };
 }
 
@@ -148,11 +151,11 @@ function groupLabel(by, key, ctx) {
 function groupRows(A, C, by, markedDays, ctx) {
   const g = GROUPS[by]; if (!g) throw new Error('unknown split ' + by);
   const m = {}; const names = Object.assign({}, ctx && ctx.names);
-  const get = k => m[k] || (m[k] = { key: k, att: 0, ppl: new Set(), cen: 0, cenMarked: 0, chg: 0 });
-  A.forEach(r => { const x = get(g.key(r)); x.att++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
+  const get = k => m[k] || (m[k] = { key: k, att: 0, attMarked: 0, ppl: new Set(), cen: 0, cenMarked: 0, chg: 0 });
+  A.forEach(r => { const x = get(g.key(r)); x.att++; if (!markedDays || markedDays.has(r.date)) x.attMarked++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
   C.forEach(r => { const x = get(g.key(r)); x.cen++; if (!markedDays || markedDays.has(r.date)) x.cenMarked++; if (r.name && !names[r.mrn]) names[r.mrn] = r.name; });
   const lc = Object.assign({}, ctx, { names });
-  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
+  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.attMarked / x.cenMarked : null }));
   if (g.sort === 'key') rows.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   else rows.sort((a, b) => b.att - a.att || b.cen - a.cen || String(a.label).localeCompare(String(b.label)));
   return rows;
@@ -161,11 +164,11 @@ function groupRows(A, C, by, markedDays, ctx) {
 function buildReport(att, cen, opt) {
   const progOk = r => !opt.programs || opt.programs.includes(r.program);
   const A = att.filter(r => inRange(r, opt.from, opt.to) && progOk(r)), C = cen.filter(r => inRange(r, opt.from, opt.to) && progOk(r));
-  const marked = new Set(A.map(r => r.date));
+  const marked = new Set(A.map(r => r.date).filter(d => !opt.todayIso || d < opt.todayIso)); // finished days with marks
   const rows = groupRows(A, C, opt.by, marked, { from: opt.from, to: opt.to });
-  const rateBase = C.filter(r => marked.has(r.date)).length;
+  const rateBase = C.filter(r => marked.has(r.date)).length, rateAtt = A.filter(r => marked.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
-  return { rows, total: { att: A.length, ppl: distinct(A, r => r.mrn), cen: C.length, chg: charged, gap: A.length - charged, rate: rateBase ? A.length / rateBase : null } };
+  return { rows, total: { att: A.length, ppl: distinct(A, r => r.mrn), cen: C.length, chg: charged, gap: A.length - charged, rateAtt, rateBase, rate: rateBase ? rateAtt / rateBase : null } };
 }
 // Who was on the PHP/IOP list for a day and whether they were marked: enrolled and attended are names ("Last, First")
 function checkInBoard(enrolled, attended) {
@@ -230,7 +233,8 @@ function xlsxBytes(sheetName, rows, title) {
   ];
   return zipStore(files);
 }
-const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+// Text starting with = + - @ would run as a formula in Excel: it gets a leading apostrophe (numbers are left alone).
+const csvCell = v => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const csvText = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
 // ---------- census and stays: every clinic program (no page needed; tests/census.test.js checks these) ----------
@@ -333,13 +337,14 @@ function censusTodayStats(rows, opt) {
   sortGroups(rowsOut, g, r => r.people);
   const byProgram = {}; progs.forEach(p => { byProgram[p] = new Set(R.filter(r => r.program === p).map(r => r.client)).size; });
   const t = opt.todayIso ? fromIso(opt.todayIso) : today0();
-  const since = R.map(r => fromIso(r.started)).filter(d => d && d <= t).map(d => dayDiff(t, d));
-  return { people: total, rows: rowsOut, byProgram, daysSoFar: since.length ? since.reduce((s, n) => s + n, 0) / since.length : null, daysSoFarN: since.length };
+  const sinceOf = L => L.map(r => fromIso(r.started)).filter(d => d && d <= t).map(d => dayDiff(t, d));
+  const since = sinceOf(R); const soFarBy = {}; progs.forEach(p => { const L = sinceOf(R.filter(r => r.program === p)); soFarBy[p] = { avg: avgOf(L), n: L.length }; });
+  return { people: total, rows: rowsOut, byProgram, soFarBy, daysSoFar: avgOf(since), daysSoFarN: since.length };
 }
 // Length of stay from discharges ({date, admitted, client, program, type}): days from admission to discharge, by program.
 // Same-day stays (admitted and discharged the same day, usually a correction) are counted but left out of the averages.
-// Whole stay joins a "Transfer to Different Level of Care" discharge with the next admission of the same person (within
-// 3 days), so a PHP stay that steps down to IOP counts once, from the PHP admission to the final discharge.
+// (0.3.0 also joined a "Transfer to Different Level of Care" discharge with the next admission into one "whole stay".
+// The review found none joined on real data: most of those transfers go to care outside CrossHope. Taken out.)
 const isTransferType = t => /transfer/i.test(stripTags(t));
 const avgOf = L => L.length ? L.reduce((s, n) => s + n, 0) / L.length : null;
 const medianOf = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
@@ -350,26 +355,18 @@ function stayStats(dcs, opt) {
   const inR = all.filter(d => inside(d.date, opt.from, opt.to) && progs.includes(d.prog));
   const counted = inR.filter(d => d.los > 0);
   const byProgram = {}; progs.forEach(p => { const L = counted.filter(d => d.prog === p).map(d => d.los); byProgram[p] = { n: inR.filter(d => d.prog === p).length, counted: L.length, avg: avgOf(L), median: medianOf(L) }; });
-  const startOf = d => {
-    let cur = d, start = fromIso(d.admitted), progsSeen = [d.prog];
-    for (let i = 0; i < 10; i++) {
-      const a = fromIso(cur.admitted);
-      const prev = all.filter(t => t !== cur && t.client && t.client === cur.client && isTransferType(t.type) && t.date <= cur.admitted && dayDiff(a, fromIso(t.date)) <= 3).sort((x, y) => x.date < y.date ? 1 : -1)[0];
-      if (!prev) break; cur = prev; start = fromIso(prev.admitted); progsSeen.push(prev.prog);
-    }
-    return { start, progsSeen };
-  };
-  const whole = inR.filter(d => !isTransferType(d.type)).map(d => { const s = startOf(d); return { los: dayDiff(fromIso(d.date), s.start), joined: s.progsSeen.length > 1 }; }).filter(w => w.los > 0);
   const types = {}; inR.forEach(d => { const k = isTransferType(d.type) ? 'Moved to another level of care' : (stripTags(d.type).replace(/^discharge\s+/i, '') || 'Type not set'); types[k] = (types[k] || 0) + 1; });
   const L = counted.map(d => d.los);
-  return { discharges: inR.length, counted: counted.length, sameDay: inR.length - counted.length, avg: avgOf(L), median: medianOf(L), byProgram, whole: { n: whole.length, joined: whole.filter(w => w.joined).length, avg: avgOf(whole.map(w => w.los)), median: medianOf(whole.map(w => w.los)) }, types };
+  return { discharges: inR.length, counted: counted.length, sameDay: inR.length - counted.length, avg: avgOf(L), median: medianOf(L), byProgram, types };
 }
+// One average for a set of programs from stayStats' byProgram (weighted by the stays counted)
+function stayAvgFor(T, progs) { let n = 0, sum = 0; progs.forEach(p => { const b = T.byProgram[p]; if (b && b.avg != null) { n += b.counted; sum += b.avg * b.counted; } }); return n ? { avg: sum / n, n } : { avg: null, n: 0 }; }
 const days1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US') + ' ' + pl(Math.round(n * 10) / 10, 'day', 'days');
 const dec1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, CLINIC_PROGRAMS };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS };
   return;
 }
 
@@ -447,7 +444,7 @@ function censusNow() {
     return rowsOf(j).filter(r => CROSSHOPE(r.location)).map(r => {
       const cid = (String(r.name || '').match(/client\/index\/(\d+)/) || [])[1] || r.client_id;
       const link = (String(r.name || '').match(/<a[^>]*>([\s\S]*?)<\/a>/) || [])[1];
-      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0], gender: stripTags(r.gender), age: stripTags(r.age), counselor: stripTags(r.pricouns).split(' | ')[0] };
+      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: refOrg(r.refsrc), gender: stripTags(r.gender), age: stripTags(r.age), counselor: stripTags(r.pricouns).split(' | ')[0] };
     }).filter(r => !isTestName(r.name));
   });
 }
@@ -475,9 +472,11 @@ function clinicCensusRows(from, to) {
     return [].concat(...parts);
   })).then(L => [].concat(...L));
 }
-// Each person's referral source from their latest admission (for grouping the census by referral source)
+// Each person's referral source: the organization from today's census when it has one ("Person | Organization"),
+// else the latest admission's referral (the admissions list only has the person).
+function refOrg(v) { const parts = stripTags(v).split(' | ').map(x => x.trim()); return parts[1] || parts[0] || ''; }
 function referralByClient(to) {
-  return admissions('2024-01-01', to).then(L => { const m = new Map(); L.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); return m; });
+  return Promise.all([admissions('2024-01-01', to), censusNow()]).then(([L, now]) => { const m = new Map(); L.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); now.forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); return m; });
 }
 function admissions(from, to) {
   return cached('adm:' + from + ':' + to, async () => rowsOf(await postJ('/dbadmission/findAdmissions', { draw: 1, start: 0, length: -1, datefrom: from, dateto: to, locationId: LOCATION_ID }))
@@ -741,7 +740,8 @@ function followThrough(now, day, S) {
   return {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),
     authNone: pi.filter(r => !r.authTo && !authExempt(r.payor)),
-    noPayer: now.filter(r => noPayer(r.payor)),
+    // 0.3.1 (review): clinic only; the Gaba/Springs homes have their own billing flow
+    noPayer: now.filter(r => noPayer(r.payor) && !/gaba|springs/i.test(r.program)),
     todayOpen: day ? (day.enrolled.length && !day.attended.length && !holidayName(isoD(today0()))) : false,
     // LightningStep's enrolled list drops people once they're marked present, so the day's list is both lists together
     todayCounts: day ? { on: new Set(day.enrolled.concat(day.attended).map(r => nameKey(r.name))).size, marked: new Set(day.attended.map(r => nameKey(r.name))).size } : null,
@@ -753,11 +753,11 @@ function summaryText(P, S, now) {
   const c = censusSplit(now); const top = S.byPayer.slice(0, 5).map(r => r.label + ' ' + r.att).join(', ');
   return ['CrossHope PHP and IOP, ' + P.line + ' (as of ' + usDate(new Date()) + ' ' + time12(new Date()) + '):',
     'Attended days: ' + fmtN(S.attended) + (S.byProgram.length ? ' (' + S.byProgram.map(r => r.key + ' ' + r.att).join(', ') + ')' : '') + ', ' + S.people + ' ' + pl(S.people, 'person', 'people') + '.',
-    'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.attended, S.rateBase) + ' of weekday census days (' + S.attended + ' of ' + S.rateBase + ')') + '.',
+    'Showed up: ' + (S.rate == null ? 'nothing marked yet' : pct(S.rateAtt, S.rateBase) + ' of weekday census days on finished days (' + S.rateAtt + ' of ' + S.rateBase + ')') + '.',
     'No charge yet: ' + fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day', 'days') + '.',
     S.unmarked.length ? 'Weekdays with people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '.' : null,
     S.closed.length ? 'Clinic closed: ' + closedLine(S.closed) + '.' : null,
-    'On the census today: ' + c.total + ' (' + c.clinic + ' clinic, ' + c.gaba + ' Gaba/Springs).',
+    'On the clinic census today: ' + c.clinic + ' (plus ' + c.gaba + ' at the Gaba/Springs nursing homes).',
     top ? 'Attended days by payer: ' + top + '.' : null,
     'Source: LightningStep (attended days are days marked present; census days are days admitted).'].filter(Boolean).join('\n');
 }
@@ -776,9 +776,9 @@ RENDER.home = async box => {
   box.append($$('h1', { text: greeting() }), $$('p', { cls: 'sub', text: longDate(today0()) + ' · CrossHope clinic, PHP and IOP · ' + P.line + (S.todayOpen && P.key !== 'yesterday' && P.key !== 'last' ? ' (today not marked yet)' : '') }));
   box.append($$('div', { cls: 'tiles' },
     tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : '')),
-    tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
     tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge'),
-    tile('On the census today', fmtN(c.total), c.clinic + ' clinic · ' + c.gaba + ' Gaba/Springs')));
+    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes')));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
   const holToday = holidayName(todayIso);
@@ -787,7 +787,7 @@ RENDER.home = async box => {
   if (S.unmarked.length) item('need', 'Needs action', S.unmarked.length + ' ' + pl(S.unmarked.length, 'weekday', 'weekdays') + ' had people on the census and nobody marked: ' + S.unmarked.map(d => shortDate(fromIso(d))).join(', ') + '. Closed, or not marked.', hashFor('attendance', { p: APP.period }));
   if (S.noCharge) { const top = S.byPayer.filter(r => r.gap).sort((a, b) => b.gap - a.gap)[0]; item('watch', 'Watch', fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet' + (top ? '. Most: ' + top.label + ' (' + top.gap + ')' : '') + '.', hashFor('money', { show: 'noCharge' })); }
   if (F.authEnd.length) item('need', 'Needs action', F.authEnd.length + ' PHP or IOP ' + pl(F.authEnd.length, 'authorization has', 'authorizations have') + ' ended or ' + pl(F.authEnd.length, 'ends', 'end') + ' within 7 days.', hashFor('money', { show: 'authEnd' }));
-  if (F.noPayer.length) item('watch', 'Watch', F.noPayer.length + ' ' + pl(F.noPayer.length, 'person', 'people') + ' on today’s census ' + pl(F.noPayer.length, 'has', 'have') + ' no payer set.', hashFor('money', { show: 'noPayer' }));
+  if (F.noPayer.length) item('watch', 'Watch', F.noPayer.length + ' ' + pl(F.noPayer.length, 'person', 'people') + ' on today’s clinic census ' + pl(F.noPayer.length, 'has', 'have') + ' no payer set.', hashFor('money', { show: 'noPayer' }));
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
   if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
   box.append($$('div', { cls: 'grid2' },
@@ -871,7 +871,7 @@ function trendCard() {
     body.append($$('div', { class: 'mt' }), table(rows.slice().reverse(), [
       { h: 'Month', v: m => m.from, render: m => m.name + ' ' + m.year + (m.current ? ' (so far)' : ''), w: '26%' },
       { h: 'Attended days', v: m => m.S.attended, r: true }, { h: 'People', v: m => m.S.people, r: true }, { h: 'Census days', v: m => m.S.census, r: true },
-      { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.attended, m.S.rateBase) },
+      { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.rateAtt, m.S.rateBase) },
       { h: 'Charged', v: m => m.S.charged, r: true }, { h: 'Weekdays not marked', v: m => m.S.unmarked.length, r: true, render: m => m.S.unmarked.length ? $$('span', { cls: 'warn', title: m.S.unmarked.join(', '), text: String(m.S.unmarked.length) }) : '0' }], { noSort: true }));
     body.append($$('p', { cls: 'note', text: 'Last full month: ' + fmtN(prev) + ' attended days. This month so far: ' + fmtN(cur) + '. "Showed up" counts only weekdays that have marks, so a closed day doesn’t pull it down.' }));
   }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Refresh.' : 'The 6-month trend didn’t load: ' + e.message })); } });
@@ -886,14 +886,14 @@ RENDER.attendance = async box => {
   box.append($$('div', { cls: 'tiles' },
     tile('Attended days', fmtN(S.attended), 'Marked present'),
     tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet'),
-    tile('Showed up', S.rate == null ? '—' : pct(S.attended, S.rateBase), S.rate == null ? 'Nothing marked yet' : fmtN(S.attended) + ' of ' + fmtN(S.rateBase) + ' weekday census days'),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
     tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''))));
   const dayList = () => { const L = D.att.filter(inP).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name));
     const rows = [['Date', 'Name', 'MRN', 'Program', 'Payer', 'Charged']].concat(L.map(r => [usDate(fromIso(r.date)), r.name, r.mrn, r.program, payerLabel(r.payor), r.charged ? 'Yes' : 'No']));
     download('CrossHope attended days ' + P.from + ' to ' + P.to + '.xlsx', xlsxBytes('Attended days', rows, 'CrossHope attended days, PHP and IOP, ' + P.line), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };
-  box.append($$('section', { cls: 'card mt' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'By program, ' + P.label.toLowerCase() }), $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, $$('button', { cls: 'btn small', type: 'button', onclick: dayList }, 'Download the day list (Excel)'), lsLink('Open the report in LightningStep', '/custom_report/view/' + ATTENDED_REPORT))),
+  box.append($$('section', { cls: 'card mt' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'By program, ' + P.label.toLowerCase() }), $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, $$('button', { cls: 'btn small', type: 'button', title: 'This file has patient names and MRNs. Keep it inside CrossHope.', onclick: dayList }, 'Day list with names (Excel)'), lsLink('Open the report in LightningStep', '/custom_report/view/' + ATTENDED_REPORT))),
     table(S.byProgram, [{ h: 'Program', v: r => r.label, w: '24%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'People', v: r => r.ppl, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'Charged', v: r => r.chg, r: true }, { h: 'No charge yet', v: r => r.gap, r: true }],
-      { foot: ['Total', S.attended, S.people, S.census, S.rate == null ? '—' : pct(S.attended, S.rateBase), S.charged, S.noCharge], empty: 'No PHP or IOP days in this period yet.' }),
+      { foot: ['Total', S.attended, S.people, S.census, S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.charged, S.noCharge], empty: 'No PHP or IOP days in this period yet.' }),
     S.noCharge ? $$('p', { cls: 'note', text: fmtN(S.noCharge) + ' attended ' + pl(S.noCharge, 'day has', 'days have') + ' no charge yet (' + S.byProgram.filter(r => r.gap).map(r => r.key + ' ' + r.gap).join(', ') + ').' }) : null));
   box.append(trendCard());
   box.append($$('div', { cls: 'grid2e' }, censusCard(now), payerMixCard(now)));
@@ -905,7 +905,7 @@ RENDER.attendance = async box => {
       $$('div', {}, $$('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Admitted (' + adm.length + ')' }), table(adm, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name, render: r => r.client ? $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) : r.name }, { h: 'Program', v: r => r.program }, { h: 'Referral', v: r => r.referral }], { sortI: 0, dir: -1, maxH: '380px', empty: 'Nobody admitted in this period.' })),
       $$('div', {}, $$('div', { style: 'font-weight:600;margin-bottom:6px', text: 'Discharged (' + dc.length + ')' }), table(dc, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name, render: r => r.client ? $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) : r.name }, { h: 'Program', v: r => r.program }, { h: 'Type', v: r => r.type.replace(/^Discharge /, '') }], { sortI: 0, dir: -1, maxH: '380px', empty: 'Nobody discharged in this period.' })))));
   // people in the period
-  const people = buildReport(D.att, D.cen, { from: P.from, to: P.to, by: 'person' }).rows;
+  const people = buildReport(D.att, D.cen, { from: P.from, to: P.to, by: 'person', todayIso: isoD(today0()) }).rows;
   box.append($$('details', { cls: 'card mt more' }, $$('summary', { text: 'Everyone in PHP or IOP, ' + P.label.toLowerCase() + ' (' + people.length + ')' }), $$('div', { class: 'mt' }),
     table(people, [{ h: 'Name', v: r => r.label, w: '34%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'No charge yet', v: r => r.gap, r: true }], { maxH: '480px' })));
   box.append(foot('From LightningStep, CrossHope (location 21). Attended days: report 14. Census days: census by date range. Census today and payer mix: the Home page census (primary payer on each row). Admissions and discharges: the admissions dashboard. Test patients are left out.'));
@@ -920,6 +920,7 @@ function censusState() {
   const pg = (P.get('pg') || '').split(',').filter(x => CLINIC_PROGRAMS.includes(x)); st.programs = pg.length ? CLINIC_PROGRAMS.filter(p => pg.includes(p)) : CLINIC_PROGRAMS.slice();
   if (st.r === 'dates') { st.from = P.get('from'); st.to = P.get('to'); const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(s || ''); if (!ok(st.from) || !ok(st.to) || st.from > st.to || dayDiff(fromIso(st.to), fromIso(st.from)) > 400) st.r = 'month'; }
   if (st.r !== 'today' && st.r !== 'dates') Object.assign(st, quickRange(st.r));
+  if (st.to && st.to > isoD(today0())) st.to = isoD(today0()); // nothing after today is counted, so it isn't shown either
   const g = CGROUPS[st.by]; if ((st.r === 'today' && g.range) || (st.r !== 'today' && g.today)) st.by = 'program';
   return st;
 }
@@ -965,6 +966,18 @@ function groupNote(by, rows) {
   return '';
 }
 
+// Day programs (PHP, IOP) and long-running ones (OP, OBOT/OP) are kept apart: one blended average would mean nothing.
+function soFarTile(S, progs) {
+  const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs;
+  let n = 0, sum = 0; lead.forEach(p => { const b = S.soFarBy[p]; if (b && b.avg != null) { n += b.n; sum += b.avg * b.n; } });
+  const rest = progs.filter(p => lead.indexOf(p) < 0 && S.soFarBy[p] && S.soFarBy[p].avg != null).map(p => p + ' ' + Math.round(S.soFarBy[p].avg));
+  return tile('Days in care so far' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), n ? String(Math.round(sum / n)) : '—', 'Average since program admission' + (rest.length ? ' · ' + rest.join(' · ') + ' days' : ', ' + n + ' ' + pl(n, 'person', 'people')));
+}
+function stayTile(T, progs) {
+  const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs, A = stayAvgFor(T, lead);
+  const rest = progs.filter(p => lead.indexOf(p) < 0 && T.byProgram[p] && T.byProgram[p].avg != null).map(p => p + ' ' + Math.round(T.byProgram[p].avg));
+  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates');
+}
 RENDER.census = async box => {
   const st = censusState(); const todayIso = isoD(today0()); const isToday = st.r === 'today';
   const g = CGROUPS[st.by]; const progText = st.programs.length === CLINIC_PROGRAMS.length ? 'All clinic programs' : st.programs.join(', ');
@@ -982,7 +995,7 @@ RENDER.census = async box => {
       tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true),
       tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today'),
       tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today'),
-      tile('Days in care so far', S.daysSoFar == null ? '—' : String(Math.round(S.daysSoFar)), 'Average since program admission, ' + S.daysSoFarN + ' ' + pl(S.daysSoFarN, 'person', 'people'))));
+      soFarTile(S, st.programs)));
     const cols = [{ h: g.label, v: r => r.label, w: '34%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
     if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText });
     const title = 'CrossHope census today (' + usDate(today0()) + ') by ' + g.label.toLowerCase();
@@ -1019,25 +1032,25 @@ RENDER.census = async box => {
     tile('Average people per week', dec1(S.perWeek.avg), partW),
     tile('Average people per month', dec1(S.perMonth.avg), partM)));
   box.append($$('div', { cls: 'tiles mt' },
-    tile('Average stay', T.avg == null ? '—' : days1(T.avg), T.counted ? T.counted + ' ' + pl(T.counted, 'discharge', 'discharges') + ' · whole stay ' + days1(T.whole.avg) : 'Nobody discharged in these dates'),
+    stayTile(T, st.programs),
     tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates'),
     tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below'),
-    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.attended) + ' attended of ' + fmtN(AR.rateBase) + ' weekday census days') : 'Only PHP and IOP have group attendance')));
+    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance')));
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
-  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
+  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }].concat(ra ? [] : [{ h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }]);
   if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText });
   const title = 'CrossHope census ' + rangeLine(st) + ' by ' + g.label.toLowerCase() + ' (' + progText + ')';
-  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ['Average stay (days)', T.avg == null ? '' : r1(T.avg)], ['Average whole stay (days)', T.whole.avg == null ? '' : r1(T.whole.avg)], ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : '']];
-  const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census', 'Share'].concat(st.by !== 'program' ? ['By program (people)'] : [])]
-    .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc), { pct: r1(r.share * 100) / 100 }].concat(st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc), { pct: 1 }]], keyRows());
+  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
+  const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census'].concat(ra ? [] : ['Share'], st.by !== 'program' ? ['By program (people)'] : [])]
+    .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc)].concat(ra ? [] : [{ pct: r1(r.share * 100) / 100 }], st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc)].concat(ra ? [] : [{ pct: 1 }])], keyRows());
   const fname = 'CrossHope census by ' + g.label.toLowerCase() + ' ' + st.from + ' to ' + S.to;
   const chart = ra ? columnChart(S.rows.map(r => ({ a: r.adc, top: dec1(r.adc), x1: st.by === 'week' ? shortDate(fromIso(r.key)) : MONTHS[fromIso(r.key + '-01').getMonth()].slice(0, 3), x2: r.people + ' ' + pl(r.people, 'person', 'people'), title: r.label + ': average daily census ' + dec1(r.adc) + ', ' + r.people + ' people' })), { wide: S.rows.length <= 8, label: 'Average daily census by ' + st.by })
     : hbars(S.rows.slice(0, 12).map(r => [r.label, r.days]));
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'Census by ' + g.label.toLowerCase() }), exportButtons(fname, title, 'Census', asRows)),
-      table(S.rows, cols, { foot: ['Total', fmtN(S.people), fmtN(S.days), dec1(S.adc), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these dates and programs.', maxH: '560px' }),
+      table(S.rows, cols, { foot: ['Total', fmtN(S.people), fmtN(S.days), dec1(S.adc)].concat(ra ? [] : ['100%'], st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these dates and programs.', maxH: '560px' }),
       $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'Average daily census is census days divided by calendar days' + (ra ? ' in that ' + st.by : '') + '. People are counted once in the total even when they show in more than one row. The files hold counts only, no patient names.' })),
     $$('section', { cls: 'card' }, $$('h2', { text: ra ? 'Average daily census by ' + st.by : 'Census days by ' + g.label.toLowerCase() }), chart)));
 
@@ -1048,7 +1061,6 @@ RENDER.census = async box => {
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('h2', { text: 'Length of stay' }),
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
-      $$('p', { cls: 'note', text: 'Whole stay, with moves to another level of care joined (like PHP then IOP): ' + days1(T.whole.avg) + ' on average over ' + T.whole.n + ' ' + pl(T.whole.n, 'stay', 'stays') + (T.whole.joined ? ', ' + T.whole.joined + ' of them joined' : '') + '.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
   box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.'));
@@ -1096,7 +1108,7 @@ RENDER.money = async box => {
     noCharge: { kind: 'watch', word: 'Watch', n: noChargeRows.length, d: 'Attended days this month with no charge yet', list: () => table(noChargeRows, [{ h: 'Date', v: r => r.date, nw: true, render: r => shortDate(fromIso(r.date)) }, { h: 'Name', v: r => r.name }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }], { maxH: '420px' }), more: lsLink('Charges Dashboard', '/financialdashboard/chargesdashboard') },
     authEnd: { kind: 'need', word: 'Needs action', n: F.authEnd.length, d: 'PHP or IOP authorizations ended or ending within 7 days', list: () => table(F.authEnd, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }, { h: 'Auth through', v: r => r.authTo, nw: true, render: r => shortDate(fromIso(r.authTo)) }, { h: 'Days left', v: r => r.left, r: true, render: r => r.left < 0 ? 'ended ' + (-r.left) + ' d ago' : String(r.left) }], { empty: 'None ending in the next 7 days.' }), more: lsLink('Auth status dashboard', '/authstatusdashboard') },
     authNone: { kind: 'watch', word: 'Watch', n: F.authNone.length, d: 'PHP or IOP with no authorization date on file', list: () => table(F.authNone, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Payer', v: r => payerLabel(r.payor) }, { h: 'Started', v: r => r.started, render: r => r.started ? shortDate(fromIso(r.started)) : '' }]), more: $$('p', { cls: 'note', text: 'Original Medicare, private pay, scholarship and grant patients are left out. Some payers may not need an authorization, so this is a list to check, not a list of errors.' }) },
-    noPayer: { kind: 'watch', word: 'Watch', n: F.noPayer.length, d: 'On today’s census with no payer set', list: () => table(F.noPayer, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Started', v: r => r.started, render: r => r.started ? shortDate(fromIso(r.started)) : '' }]), more: $$('p', { cls: 'note', text: 'Charges for a patient with no payer don’t reach the billing queues.' }) },
+    noPayer: { kind: 'watch', word: 'Watch', n: F.noPayer.length, d: 'On today’s clinic census with no payer set', list: () => table(F.noPayer, [{ h: 'Name', v: r => r.name, render: r => $$('a', { href: '/client/index/' + r.client, target: '_blank', rel: 'noopener', text: r.name }) }, { h: 'Program', v: r => r.program }, { h: 'Started', v: r => r.started, render: r => r.started ? shortDate(fromIso(r.started)) : '' }]), more: $$('p', { cls: 'note', text: 'Charges for a patient with no payer don’t reach the billing queues.' }) },
     chg: { kind: 'info', word: 'Billing', n: chg.length, d: 'Charges waiting for approval', list: () => { const m = {}; chg.forEach(r => { const k = stripTags(r.servicename) || '(no service)'; m[k] = (m[k] || 0) + 1; }); return table(Object.entries(m).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v), [{ h: 'Service', v: r => r.k }, { h: 'Charges', v: r => r.v, r: true }]); }, more: lsLink('Charges Dashboard', '/financialdashboard/chargesdashboard') }
   };
   if (!day) delete BOX.today;
@@ -1149,7 +1161,7 @@ RENDER.report = async box => {
     out.append(loadingBox()); runBtn.disabled = true;
     try {
       const [att, cen] = await Promise.all([attendedRows(o.from, o.to), censusRows(o.from, o.to)]);
-      const R = buildReport(att, cen, o); last = { o, R }; out.innerHTML = '';
+      const R = buildReport(att, cen, Object.assign({ todayIso: isoD(today0()) }, o)); last = { o, R }; out.innerHTML = '';
       const head = SPLITS.find(s => s[0] === o.by)[1];
       const cols = [{ h: head, v: r => o.by === 'payer' || o.by === 'program' || o.by === 'person' ? r.label : r.key, render: r => r.label, w: '30%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'People', v: r => r.ppl, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'Charged', v: r => r.chg, r: true }, { h: 'No charge yet', v: r => r.gap, r: true }];
       const T = R.total; const totRate = T.rate == null ? '—' : Math.round(100 * T.rate) + '%';

@@ -1,5 +1,14 @@
 # Changes
 
+## 0.3.1 (17 Dec 2026): fixes from the fresh-eyes review
+The reviewer re-checked November and year to date against LightningStep's own tables: everything matched (census days and people by program, average daily census 106.7, people per week 110.3, stays PHP 12.7 and IOP 7.3 days, attendance rate 86%, today's clinic census 114, year to date 77.0 and 211 people).
+- **Attendance rate counts finished days only.** Today is left out until it's over; before, one mark this morning put all of today's census in the count (1 of 4 marked counted as 25%). Same rule on Home, Attendance, Build a report and Census and stays. Weekdays nobody marked stay out of the rate and are now named next to it on Census and stays.
+- **"Whole stay" taken out.** It joined none of 2026's 18 "Transfer to Different Level of Care" discharges: most go to care outside CrossHope.
+- **Stays and days in care by program.** PHP and IOP lead; OP and OBOT/OP are listed beside them, never blended (year to date: PHP about 19 days, OBOT/OP about 136).
+- **Home leads with the clinic census** (114), with the Gaba/Springs homes beside it; "no payer set" counts the clinic only (Home and Money).
+- **Referral source** uses the organization when the census has it ("Person | Organization"), else the person from the admission.
+- Share is left off week and month rows. Picked dates stop at today. CSV cells starting with = + - @ get a leading apostrophe. The Attendance page's day list button says it has names.
+
 ## 0.3.0 (17 Dec 2026)
 Abigail's list (her voice notes to Mendy, 16 Dec) and Mendy's answers (17 Dec, about 1:40 AM ET).
 - New page **Census and stays**, for every clinic program: PHP, IOP, OP, OBOT/OP and OBOT. The Gaba/Springs nursing homes are left out. "IOP. 1" and "PHP." count with IOP and PHP.

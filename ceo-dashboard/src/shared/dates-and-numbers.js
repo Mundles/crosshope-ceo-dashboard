@@ -90,13 +90,16 @@ function summarize(att, cen, from, to, todayIso) {
   const closed = wd.filter(d => !markedDays.has(d) && holidayName(d));
   const unmarked = wd.filter(d => (!todayIso || d < todayIso) && (cenByDay[d] || 0) > 0 && !markedDays.has(d) && !holidayName(d));
   const todayOpen = !!todayIso && wd.includes(todayIso) && !markedDays.has(todayIso) && (cenByDay[todayIso] || 0) > 0 && !holidayName(todayIso);
-  const rateBase = C.filter(r => markedDays.has(r.date)).length;
+  // The rate counts finished days only: today is left out until it's over (one mark this morning would otherwise put
+  // all of today's census in the count). Weekdays with nobody marked are left out too; they're listed in unmarked.
+  const rateDays = new Set([...markedDays].filter(d => !todayIso || d < todayIso));
+  const rateBase = C.filter(r => rateDays.has(r.date)).length, rateAtt = A.filter(r => rateDays.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
   return {
     from, to, attended: A.length, people: distinct(A, r => r.mrn), charged, noCharge: A.length - charged,
-    census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rate: rateBase ? A.length / rateBase : null,
+    census: C.length, censusPeople: distinct(C, r => r.mrn), rateBase, rateAtt, rate: rateBase ? rateAtt / rateBase : null,
     unmarked, closed, todayOpen, attByDay, cenByDay, weekdays: wd,
-    byProgram: groupRows(A, C, 'program', markedDays), byPayer: groupRows(A, C, 'payer', markedDays)
+    byProgram: groupRows(A, C, 'program', rateDays), byPayer: groupRows(A, C, 'payer', rateDays)
   };
 }
 
@@ -119,11 +122,11 @@ function groupLabel(by, key, ctx) {
 function groupRows(A, C, by, markedDays, ctx) {
   const g = GROUPS[by]; if (!g) throw new Error('unknown split ' + by);
   const m = {}; const names = Object.assign({}, ctx && ctx.names);
-  const get = k => m[k] || (m[k] = { key: k, att: 0, ppl: new Set(), cen: 0, cenMarked: 0, chg: 0 });
-  A.forEach(r => { const x = get(g.key(r)); x.att++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
+  const get = k => m[k] || (m[k] = { key: k, att: 0, attMarked: 0, ppl: new Set(), cen: 0, cenMarked: 0, chg: 0 });
+  A.forEach(r => { const x = get(g.key(r)); x.att++; if (!markedDays || markedDays.has(r.date)) x.attMarked++; x.ppl.add(r.mrn); if (r.charged) x.chg++; if (r.name) names[r.mrn] = r.name; });
   C.forEach(r => { const x = get(g.key(r)); x.cen++; if (!markedDays || markedDays.has(r.date)) x.cenMarked++; if (r.name && !names[r.mrn]) names[r.mrn] = r.name; });
   const lc = Object.assign({}, ctx, { names });
-  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.att / x.cenMarked : null }));
+  const rows = Object.values(m).map(x => ({ key: x.key, label: groupLabel(by, x.key, lc) + (by === 'day' && !x.att && holidayName(x.key) ? ' · Closed, ' + holidayName(x.key) : ''), att: x.att, ppl: x.ppl.size, cen: x.cen, chg: x.chg, gap: x.att - x.chg, rate: x.cenMarked ? x.attMarked / x.cenMarked : null }));
   if (g.sort === 'key') rows.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   else rows.sort((a, b) => b.att - a.att || b.cen - a.cen || String(a.label).localeCompare(String(b.label)));
   return rows;
@@ -132,11 +135,11 @@ function groupRows(A, C, by, markedDays, ctx) {
 function buildReport(att, cen, opt) {
   const progOk = r => !opt.programs || opt.programs.includes(r.program);
   const A = att.filter(r => inRange(r, opt.from, opt.to) && progOk(r)), C = cen.filter(r => inRange(r, opt.from, opt.to) && progOk(r));
-  const marked = new Set(A.map(r => r.date));
+  const marked = new Set(A.map(r => r.date).filter(d => !opt.todayIso || d < opt.todayIso)); // finished days with marks
   const rows = groupRows(A, C, opt.by, marked, { from: opt.from, to: opt.to });
-  const rateBase = C.filter(r => marked.has(r.date)).length;
+  const rateBase = C.filter(r => marked.has(r.date)).length, rateAtt = A.filter(r => marked.has(r.date)).length;
   const charged = A.filter(r => r.charged).length;
-  return { rows, total: { att: A.length, ppl: distinct(A, r => r.mrn), cen: C.length, chg: charged, gap: A.length - charged, rate: rateBase ? A.length / rateBase : null } };
+  return { rows, total: { att: A.length, ppl: distinct(A, r => r.mrn), cen: C.length, chg: charged, gap: A.length - charged, rateAtt, rateBase, rate: rateBase ? rateAtt / rateBase : null } };
 }
 // Who was on the PHP/IOP list for a day and whether they were marked: enrolled and attended are names ("Last, First")
 function checkInBoard(enrolled, attended) {

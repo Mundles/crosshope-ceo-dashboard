@@ -51,5 +51,6 @@ function xlsxBytes(sheetName, rows, title) {
   ];
   return zipStore(files);
 }
-const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+// Text starting with = + - @ would run as a formula in Excel: it gets a leading apostrophe (numbers are left alone).
+const csvCell = v => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const csvText = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';

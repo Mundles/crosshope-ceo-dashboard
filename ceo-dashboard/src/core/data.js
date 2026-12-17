@@ -73,7 +73,7 @@ function censusNow() {
     return rowsOf(j).filter(r => CROSSHOPE(r.location)).map(r => {
       const cid = (String(r.name || '').match(/client\/index\/(\d+)/) || [])[1] || r.client_id;
       const link = (String(r.name || '').match(/<a[^>]*>([\s\S]*?)<\/a>/) || [])[1];
-      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0], gender: stripTags(r.gender), age: stripTags(r.age), counselor: stripTags(r.pricouns).split(' | ')[0] };
+      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: refOrg(r.refsrc), gender: stripTags(r.gender), age: stripTags(r.age), counselor: stripTags(r.pricouns).split(' | ')[0] };
     }).filter(r => !isTestName(r.name));
   });
 }
@@ -101,9 +101,11 @@ function clinicCensusRows(from, to) {
     return [].concat(...parts);
   })).then(L => [].concat(...L));
 }
-// Each person's referral source from their latest admission (for grouping the census by referral source)
+// Each person's referral source: the organization from today's census when it has one ("Person | Organization"),
+// else the latest admission's referral (the admissions list only has the person).
+function refOrg(v) { const parts = stripTags(v).split(' | ').map(x => x.trim()); return parts[1] || parts[0] || ''; }
 function referralByClient(to) {
-  return admissions('2024-01-01', to).then(L => { const m = new Map(); L.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); return m; });
+  return Promise.all([admissions('2024-01-01', to), censusNow()]).then(([L, now]) => { const m = new Map(); L.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); now.forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); return m; });
 }
 function admissions(from, to) {
   return cached('adm:' + from + ':' + to, async () => rowsOf(await postJ('/dbadmission/findAdmissions', { draw: 1, start: 0, length: -1, datefrom: from, dateto: to, locationId: LOCATION_ID }))
