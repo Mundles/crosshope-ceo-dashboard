@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.6.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ.
+// @version      0.6.1
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
@@ -1012,10 +1012,12 @@ function fillMalky(box, P, D, after) {
     if (after) after(K, M);
   }).catch(err => { if (myRoute !== ROUTE_N) return; console.error(err); slots().forEach(e => e.remove()); if (after) after(null, { problem: err && err.signedOut ? 'Your Microsoft sign-in ended. Reload the page.' : 'Couldn’t read Malky’s sheet: ' + (err && err.message) }); });
 }
-const mkSignInHref = () => '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent('/' + (location.hash || ''));
+// App Service adds #token=... to the address it comes back to, so the page to return to is kept for this tab only (start.js).
+const mkSignInHref = () => '/.auth/login/aad?post_login_redirect_uri=/';
+const mkRemember = () => { try { sessionStorage.setItem('ceo-after-signin', location.hash || '#ceo'); } catch (e) { /* storage off */ } };
 function malkyProblemBox(M) {
   M = M || {};
-  if (M.signIn) return $$('div', { cls: 'info' }, $$('b', { text: 'Malky’s sheet: ' }), 'to check these days against Malky’s master sheet, sign in once more. It takes a few seconds and you come right back here. ', $$('a', { cls: 'btn small', href: mkSignInHref(), style: 'margin-left:6px' }, 'Sign in again'));
+  if (M.signIn) return $$('div', { cls: 'info' }, $$('b', { text: 'Malky’s sheet: ' }), 'to check these days against Malky’s master sheet, sign in once more. It takes a few seconds and you come right back here. ', $$('a', { cls: 'btn small', href: mkSignInHref(), onclick: mkRemember, style: 'margin-left:6px' }, 'Sign in again'));
   if (M.newerCopy) return $$('div', { cls: 'banner', text: 'A newer copy of Malky’s sheet (' + M.newerCopy.name + ', saved ' + usDate(new Date(M.newerCopy.modified)) + ') isn’t shared with you, so nothing is checked against the older copy. Ask Malky to share that copy with you; view only is enough.' });
   if (M.notShared) return $$('div', { cls: 'banner', text: 'Malky’s CROSS HOPE sheet isn’t shared with you, so these days can’t be checked against it. Ask Malky to share it with you; view only is enough.' });
   return $$('div', { cls: 'banner', text: M.problem || 'Couldn’t read Malky’s sheet.' });
@@ -1133,7 +1135,7 @@ function paintSeg(show) {
 function stamp() { APP.loadedAt = new Date(); APP.upd.textContent = 'Updated ' + time12(APP.loadedAt); }
 function showError(e) {
   APP.main.innerHTML = '';
-  if (e && e.signedOut && WEB) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'Your Microsoft sign-in ended. ', $$('a', { href: '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent('/' + location.hash), text: 'Sign in again' }), '.'));
+  if (e && e.signedOut && WEB) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'Your Microsoft sign-in ended. ', $$('a', { href: mkSignInHref(), onclick: mkRemember, text: 'Sign in again' }), '.'));
   else if (e && e.signedOut) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'LightningStep signed you out. ', $$('a', { href: '/home', target: '_blank', rel: 'noopener', text: 'Sign in to LightningStep' }), ', then click Refresh here.'));
   else APP.main.append($$('div', { cls: 'banner', role: 'alert', text: 'Something didn’t load: ' + ((e && e.message) || e) + '. Press Refresh. If it keeps happening, tell Mendy.' }));
 }
@@ -1794,6 +1796,9 @@ function launcher() {
 }
 
 // ---------- start ----------
+// 0.6.1: after "Sign in again", App Service comes back to /#token=<its session token>. Take that out of the address bar
+// and history at once, and go back to the page the person was on (only the page's name is kept, for this tab).
+if (WEB && /^#token=/.test(location.hash)) { let back = '#ceo'; try { back = sessionStorage.getItem('ceo-after-signin') || back; sessionStorage.removeItem('ceo-after-signin'); } catch (e) { /* storage off */ } if (!/^#ceo(\/[a-z]+)?(\?[\w=&%.-]*)?$/.test(back)) back = '#ceo'; history.replaceState(null, '', location.pathname + back); }
 if (WEB) { buildFrame(); route(); return; }
 // On robots.txt the dashboard runs only when the address ends in #ceo... (other CrossHope tools use robots.txt too).
 if (location.pathname === '/robots.txt') {

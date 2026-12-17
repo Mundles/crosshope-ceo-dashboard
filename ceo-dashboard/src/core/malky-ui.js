@@ -40,10 +40,12 @@ function fillMalky(box, P, D, after) {
     if (after) after(K, M);
   }).catch(err => { if (myRoute !== ROUTE_N) return; console.error(err); slots().forEach(e => e.remove()); if (after) after(null, { problem: err && err.signedOut ? 'Your Microsoft sign-in ended. Reload the page.' : 'Couldn’t read Malky’s sheet: ' + (err && err.message) }); });
 }
-const mkSignInHref = () => '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent('/' + (location.hash || ''));
+// App Service adds #token=... to the address it comes back to, so the page to return to is kept for this tab only (start.js).
+const mkSignInHref = () => '/.auth/login/aad?post_login_redirect_uri=/';
+const mkRemember = () => { try { sessionStorage.setItem('ceo-after-signin', location.hash || '#ceo'); } catch (e) { /* storage off */ } };
 function malkyProblemBox(M) {
   M = M || {};
-  if (M.signIn) return $$('div', { cls: 'info' }, $$('b', { text: 'Malky’s sheet: ' }), 'to check these days against Malky’s master sheet, sign in once more. It takes a few seconds and you come right back here. ', $$('a', { cls: 'btn small', href: mkSignInHref(), style: 'margin-left:6px' }, 'Sign in again'));
+  if (M.signIn) return $$('div', { cls: 'info' }, $$('b', { text: 'Malky’s sheet: ' }), 'to check these days against Malky’s master sheet, sign in once more. It takes a few seconds and you come right back here. ', $$('a', { cls: 'btn small', href: mkSignInHref(), onclick: mkRemember, style: 'margin-left:6px' }, 'Sign in again'));
   if (M.newerCopy) return $$('div', { cls: 'banner', text: 'A newer copy of Malky’s sheet (' + M.newerCopy.name + ', saved ' + usDate(new Date(M.newerCopy.modified)) + ') isn’t shared with you, so nothing is checked against the older copy. Ask Malky to share that copy with you; view only is enough.' });
   if (M.notShared) return $$('div', { cls: 'banner', text: 'Malky’s CROSS HOPE sheet isn’t shared with you, so these days can’t be checked against it. Ask Malky to share it with you; view only is enough.' });
   return $$('div', { cls: 'banner', text: M.problem || 'Couldn’t read Malky’s sheet.' });
