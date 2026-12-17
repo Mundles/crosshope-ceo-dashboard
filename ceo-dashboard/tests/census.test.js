@@ -68,7 +68,7 @@ test('length of stay, same-day stays and whole stays', () => {
   assert.strictEqual(T.discharges, 3); assert.strictEqual(T.sameDay, 1); assert.strictEqual(T.counted, 2);
   assert.strictEqual(T.avg, 19.5); assert.strictEqual(T.byProgram.IOP.avg, 29); assert.strictEqual(T.byProgram.IOP.n, 2); assert.strictEqual(T.byProgram.PHP.avg, 10);
   assert.deepStrictEqual([T.whole.n, T.whole.joined, T.whole.avg], [2, 1, 30]); // 50 and 10
-  assert.deepStrictEqual(T.types, { 'Discharge Successful': 1, 'Discharge Against Staff Advice': 1, 'Discharge At Staff Request': 1 });
+  assert.deepStrictEqual(T.types, { 'Successful': 1, 'Against Staff Advice': 1, 'At Staff Request': 1 });
   const O = C.stayStats(dcs, { from: '2026-10-01', to: '2026-10-31', programs: ['PHP'] });
   assert.deepStrictEqual([O.discharges, O.avg, O.types['Moved to another level of care'], O.whole.n], [1, 20, 1, 0]);
 });

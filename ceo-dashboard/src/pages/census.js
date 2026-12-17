@@ -72,7 +72,7 @@ RENDER.census = async box => {
       tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today'),
       tile('Days in care so far', S.daysSoFar == null ? '—' : String(Math.round(S.daysSoFar)), 'Average since program admission, ' + S.daysSoFarN + ' ' + pl(S.daysSoFarN, 'person', 'people'))));
     const cols = [{ h: g.label, v: r => r.label, w: '34%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
-    if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText, nw: true });
+    if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText });
     const title = 'CrossHope census today (' + usDate(today0()) + ') by ' + g.label.toLowerCase();
     const asRows = () => [[g.label, 'People', 'Share'].concat(st.by !== 'program' ? ['By program'] : [])].concat(S.rows.map(r => [r.label, r.people, { pct: r1(r.share * 100) / 100 }].concat(st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, { pct: 1 }]]);
     box.append($$('div', { cls: 'grid2' },
@@ -114,8 +114,8 @@ RENDER.census = async box => {
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
-  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '30%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
-  if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText, nw: true });
+  const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
+  if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText });
   const title = 'CrossHope census ' + rangeLine(st) + ' by ' + g.label.toLowerCase() + ' (' + progText + ')';
   const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ['Average stay (days)', T.avg == null ? '' : r1(T.avg)], ['Average whole stay (days)', T.whole.avg == null ? '' : r1(T.whole.avg)], ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : '']];
   const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census', 'Share'].concat(st.by !== 'program' ? ['By program (people)'] : [])]

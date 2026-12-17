@@ -126,7 +126,7 @@ function stayStats(dcs, opt) {
     return { start, progsSeen };
   };
   const whole = inR.filter(d => !isTransferType(d.type)).map(d => { const s = startOf(d); return { los: dayDiff(fromIso(d.date), s.start), joined: s.progsSeen.length > 1 }; }).filter(w => w.los > 0);
-  const types = {}; inR.forEach(d => { const k = isTransferType(d.type) ? 'Moved to another level of care' : (stripTags(d.type) || 'Type not set'); types[k] = (types[k] || 0) + 1; });
+  const types = {}; inR.forEach(d => { const k = isTransferType(d.type) ? 'Moved to another level of care' : (stripTags(d.type).replace(/^discharge\s+/i, '') || 'Type not set'); types[k] = (types[k] || 0) + 1; });
   const L = counted.map(d => d.los);
   return { discharges: inR.length, counted: counted.length, sameDay: inR.length - counted.length, avg: avgOf(L), median: medianOf(L), byProgram, whole: { n: whole.length, joined: whole.filter(w => w.joined).length, avg: avgOf(whole.map(w => w.los)), median: medianOf(whole.map(w => w.los)) }, types };
 }
