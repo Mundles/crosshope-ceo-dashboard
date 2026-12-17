@@ -18,6 +18,7 @@ const PARTS = [
   'core/header.js',               // Tampermonkey header, version, settings
   'shared/dates-and-numbers.js',  // dates, names, the counting rules (tested)
   'shared/excel-and-csv.js',      // Excel and CSV files (tested)
+  'shared/census-and-stays.js',   // census, length of stay, every clinic program (tested)
   'core/node-exports.js',         // node tests stop here
   'core/data.js',                 // reading LightningStep (read only)
   'core/ui.js',                   // look and building blocks
@@ -25,6 +26,7 @@ const PARTS = [
   'pages/home.js',
   'pages/today.js',
   'pages/attendance.js',
+  'pages/census.js',
   'pages/money.js',
   'pages/report.js',
   'core/launcher.js',             // the button in LightningStep's top bar

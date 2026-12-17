@@ -4,7 +4,8 @@ const APP = { page: 'home', period: 'month', params: new URLSearchParams(), load
 const PAGES = [
   { id: 'home', name: 'Home', icon: 'home', period: true },
   { id: 'today', name: "Today's check-in", icon: 'today' },
-  { id: 'attendance', name: 'Attendance and census', icon: 'attend', period: true },
+  { id: 'attendance', name: 'Attendance', icon: 'attend', period: true },
+  { id: 'census', name: 'Census and stays', icon: 'census' },
   { id: 'money', name: 'Money and follow-through', icon: 'money' },
   { id: 'report', name: 'Build a report', icon: 'report' }
 ];

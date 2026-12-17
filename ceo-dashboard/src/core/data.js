@@ -73,7 +73,7 @@ function censusNow() {
     return rowsOf(j).filter(r => CROSSHOPE(r.location)).map(r => {
       const cid = (String(r.name || '').match(/client\/index\/(\d+)/) || [])[1] || r.client_id;
       const link = (String(r.name || '').match(/<a[^>]*>([\s\S]*?)<\/a>/) || [])[1];
-      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0] };
+      return { name: fullName(link != null ? link : String(r.name || '').split(/<br/i)[0]), mrn: stripTags(r.mrn), client: String(cid || ''), inquiry: String(r.inquiry_id || ''), program: stripTags(r.pgmname), payor: stripTags(r.payor), authTo: toIso(r.authorized_to), authLevel: stripTags(r.authloc), projDc: toIso(r.dateprojdc), started: toIso(r.datepgmadmission), referral: stripTags(r.refsrc).split(' | ')[0], gender: stripTags(r.gender), age: stripTags(r.age), counselor: stripTags(r.pricouns).split(' | ')[0] };
     }).filter(r => !isTestName(r.name));
   });
 }
@@ -86,6 +86,24 @@ function attendanceDay(iso) {
     const ok = r => (r.program === 'PHP' || r.program === 'IOP') && !isTestName(r.name);
     return { enrolled: rowsOf(e).map(keep).filter(ok), attended: rowsOf(a).map(keep).filter(ok) };
   });
+}
+// Census days for every clinic program, one row per person per day (Gaba/Springs nursing homes left out, no names kept).
+// Program 83 holds both OBOT/OP and the nursing homes, so it's the big one (about 14,000 rows a month): 3 months at a time.
+async function pool(items, n, f) { const out = new Array(items.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await f(items[k], k); } })); return out; }
+function clinicCensusRows(from, to) {
+  return pool(monthPieces(from, to), 3, ([a, b]) => cached('ccen:' + a + ':' + b, async () => {
+    const parts = await Promise.all(CLINIC_PGM_IDS.map(async id => {
+      const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
+      const out = [];
+      (j.alldata || []).forEach(r => { if (String(r.location_id) !== LOCATION_ID) return; const program = clinicProgram(r.pgmname); if (!program || isTestName((r.fname || '') + ' ' + (r.lname || ''))) return; const date = toIso(r.datedoc); if (date) out.push({ date, client: String(r.client_id || r.mrn || ''), program, payor: stripTags(r.payor) }); });
+      return out;
+    }));
+    return [].concat(...parts);
+  })).then(L => [].concat(...L));
+}
+// Each person's referral source from their latest admission (for grouping the census by referral source)
+function referralByClient(to) {
+  return admissions('2024-01-01', to).then(L => { const m = new Map(); L.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(r => { if (r.client && r.referral) m.set(r.client, r.referral); }); return m; });
 }
 function admissions(from, to) {
   return cached('adm:' + from + ':' + to, async () => rowsOf(await postJ('/dbadmission/findAdmissions', { draw: 1, start: 0, length: -1, datefrom: from, dateto: to, locationId: LOCATION_ID }))

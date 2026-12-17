@@ -1,6 +1,6 @@
 
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, CLINIC_PROGRAMS };
   return;
 }

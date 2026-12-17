@@ -1,5 +1,5 @@
 
-// ---------- Attendance and census ----------
+// ---------- Attendance (PHP and IOP) ----------
 const SCOPES = { all: ['All programs', () => true], clinic: ['Clinic only', r => !/gaba|springs/i.test(r.program)], gaba: ['Gaba/Springs only', r => /gaba|springs/i.test(r.program)], pi: ['PHP and IOP only', r => r.program === 'PHP' || r.program === 'IOP'] };
 function payerMixCard(now) {
   const sel = $$('select', { 'aria-label': 'Which programs', style: 'font-size:13px;padding:6px 8px;border:1px solid var(--line2);border-radius:8px;min-height:36px' }, Object.entries(SCOPES).map(([k, v]) => $$('option', { value: k, text: v[0] })));
@@ -39,7 +39,7 @@ RENDER.attendance = async box => {
   const P = periodRange(APP.period);
   const [D, now, adm, dc] = await Promise.all([periodData(P), censusNow(), admissions(P.from, P.to), discharges(P.from, P.to)]);
   const S = D.S; const inP = r => r.date >= P.from && r.date <= P.to;
-  box.append($$('h1', { text: 'Attendance and census' }), $$('p', { cls: 'sub', text: 'PHP and IOP at CrossHope · ' + P.label + ': ' + P.line }));
+  box.append($$('h1', { text: 'Attendance' }), $$('p', { cls: 'sub', text: 'PHP and IOP at CrossHope · ' + P.label + ': ' + P.line }));
   box.append($$('div', { cls: 'info' }, $$('b', { text: 'Attended days' }), ' are days someone was marked present: days delivered, the number to use for sessions and revenue. ', $$('b', { text: 'Census days' }), ' are days someone was admitted, weekends included.'));
   box.append($$('div', { cls: 'tiles' },
     tile('Attended days', fmtN(S.attended), 'Marked present'),

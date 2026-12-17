@@ -25,7 +25,7 @@ function launcher() {
     const more = document.createElement('button'); more.type = 'button'; more.className = 'more'; more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-label', 'CEO Dashboard: jump to a view');
     more.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
     const menu = document.createElement('div'); menu.id = 'ceo-menu'; menu.setAttribute('role', 'menu');
-    [['Open the dashboard', 'home?p=month', 'first'], ['Today’s check-in', 'today'], ['Yesterday’s attendance', 'attendance?p=yesterday'], ['This month’s attendance', 'attendance?p=month'], ['Last month’s attendance', 'attendance?p=last'], ['Money and follow-through', 'money'], ['Build a report', 'report']].forEach(([label, h, cls]) => {
+    [['Open the dashboard', 'home?p=month', 'first'], ['Today’s check-in', 'today'], ['Yesterday’s attendance', 'attendance?p=yesterday'], ['This month’s attendance', 'attendance?p=month'], ['Last month’s attendance', 'attendance?p=last'], ['Census and stays', 'census'], ['Money and follow-through', 'money'], ['Build a report', 'report']].forEach(([label, h, cls]) => {
       const a = document.createElement('a'); a.href = DASH_URL + '#ceo/' + h; a.target = TAB_NAME; a.rel = 'opener'; a.setAttribute('role', 'menuitem'); a.textContent = label; if (cls) a.className = cls;
       a.addEventListener('click', () => close()); menu.appendChild(a);
     });
