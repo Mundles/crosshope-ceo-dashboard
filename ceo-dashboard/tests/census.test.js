@@ -13,7 +13,7 @@ test('clinic programs, payer types, age groups', () => {
   assert.strictEqual(C.payerType('Medicaid Arkansas'), 'Medicaid'); assert.strictEqual(C.payerType('Caresource Arkansas'), 'Medicaid PASSE');
   assert.strictEqual(C.payerType('Arkansas Total Care'), 'Medicaid PASSE'); assert.strictEqual(C.payerType('Medicare AR PART B'), 'Medicare');
   assert.strictEqual(C.payerType('United Healthcare (Medicare Advantage)'), 'Medicare Advantage'); assert.strictEqual(C.payerType('Arkansas BCBS Medicare'), 'Medicare Advantage');
-  assert.strictEqual(C.payerType('BCBS Arkansas'), 'Commercial'); assert.strictEqual(C.payerType('Private Pay'), 'Private pay');
+  assert.strictEqual(C.payerType('BCBS Arkansas'), 'Commercial'); assert.strictEqual(C.payerType('Devoted Health'), 'Medicare Advantage'); assert.strictEqual(C.payerType('Private Pay'), 'Private pay');
   assert.strictEqual(C.payerType('SOR4 – UAMS Grant (not insurance)'), 'Grant or scholarship'); assert.strictEqual(C.payerType('Scholarship'), 'Grant or scholarship');
   assert.strictEqual(C.payerType(''), 'No payer set'); assert.strictEqual(C.payerType('Payor Not Set'), 'No payer set');
   assert.strictEqual(C.ageGroup('17'), 'Under 18'); assert.strictEqual(C.ageGroup(25), '18 to 25'); assert.strictEqual(C.ageGroup('65'), '65 and over'); assert.strictEqual(C.ageGroup(''), 'Age not recorded');

@@ -174,7 +174,7 @@ RENDER.census = async box => {
     const sub = 'vs ' + R.label, d1 = { dec: true, fmt: dec1, sub };
     const W = {
       adc: cmpWords(S.adc, SB.adc, Object.assign({ good: 'up' }, d1)), ppl: cmpWords(S.people, SB.people, { good: 'up', sub }),
-      pw: cmpWords(S.perWeek.avg, SB.perWeek.avg, Object.assign({ good: 'up' }, d1)), pm: cmpWords(S.perMonth.avg, SB.perMonth.avg, Object.assign({ good: 'up' }, d1)),
+      pw: cmpWords(S.perWeek.avg, SB.perWeek.avg, Object.assign({ good: 'up' }, d1)), pm: S.perMonth.partial || SB.perMonth.partial ? null : cmpWords(S.perMonth.avg, SB.perMonth.avg, Object.assign({ good: 'up' }, d1)), // part of a month is just people served again
       stay: cmpWords(stayAvgFor(T, stayP).avg, stayAvgFor(TB, stayP).avg, { dec: true, fmt: v => dec1(v) + ' days', sub }),
       adm: cmpWords(admP.length, admB.filter(inP).length, { good: 'up', sub }), dc: cmpWords(T.discharges, TB.discharges, { sub })
     };

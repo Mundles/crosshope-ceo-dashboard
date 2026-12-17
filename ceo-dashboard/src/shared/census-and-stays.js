@@ -22,7 +22,8 @@ function clinicProgram(name) {
 function payerType(p) {
   const s = stripTags(p);
   if (noPayer(s)) return 'No payer set';
-  if (/medicare advantage|bcbs medicare|blue medicare|humana|wellcare|aarp/i.test(s)) return 'Medicare Advantage';
+  // 0.4.0: Devoted Health sells Medicare Advantage plans (devoted.com, checked 17 Dec 2026); it was counted as Commercial.
+  if (/medicare advantage|bcbs medicare|blue medicare|humana|wellcare|aarp|devoted/i.test(s)) return 'Medicare Advantage';
   if (/medicare/i.test(s)) return 'Medicare';
   if (/medicaid/i.test(s)) return 'Medicaid';
   if (/caresource|total care|summit community|empower/i.test(s)) return 'Medicaid PASSE';
