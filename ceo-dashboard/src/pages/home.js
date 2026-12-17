@@ -50,10 +50,10 @@ RENDER.home = async box => {
   const S = D.S; const c = censusSplit(now); const F = followThrough(now, day, S);
   box.append($$('h1', { text: greeting() }), $$('p', { cls: 'sub', text: longDate(today0()) + ' · CrossHope clinic, PHP and IOP · ' + P.line + (S.todayOpen && P.key !== 'yesterday' && P.key !== 'last' ? ' (today not marked yet)' : '') }));
   box.append($$('div', { cls: 'tiles' },
-    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : '')),
-    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
+    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : ''), false, cmpSlot('att')),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, cmpSlot('rate')),
     tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge'),
-    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes')));
+    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes', false, cmpSlot('cen'))));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
   const holToday = holidayName(todayIso);
@@ -81,6 +81,37 @@ RENDER.home = async box => {
       $$('a', { cls: 'btn soft', href: hashFor('attendance', { p: 'last' }) }, 'Last month’s attendance'),
       $$('a', { cls: 'btn soft', href: hashFor('today') }, 'Today’s check-in'),
       $$('button', { cls: 'btn', type: 'button', onclick: async () => toast(await copyText(summaryText(P, S, now)) ? 'Copied. Paste it into an email or Teams. It has no patient names.' : 'Copy didn’t work.') }, svgIcon(ICON.copy, 16), 'Copy summary for email or Teams'),
+      $$('a', { cls: 'btn', href: hashFor('board') }, svgIcon(ICON.board, 16), 'Board summary (print or email)'),
       $$('a', { cls: 'btn', href: hashFor('report') }, 'Build a report')))));
-  box.append(foot('From LightningStep, CrossHope (location 21), PHP and IOP. Attended days are days marked present (the same rows as LightningStep’s report "Attended Days", report 14). Census days are days admitted. Test patients are left out.'));
+  box.append(foot('From LightningStep, CrossHope (location 21), PHP and IOP. Attended days are days marked present (the same rows as LightningStep’s report "Attended Days", report 14). Census days are days admitted. Test patients are left out. Up and down lines compare with the same stretch before; "No charge yet" has none, because older days have had longer to be charged.'));
+  attCompare(box, P, () => clinicCompare(c.clinic, null));
 };
+// 0.4.0 (Abigail: "compared with last month"): the lines under the attendance tiles. A stretch that reaches today
+// compares finished days only (through yesterday), so a morning with nothing marked yet doesn't show as a drop.
+function attCompare(box, P, extra) {
+  const todayIso = isoD(today0()); const fin = finishedPart(P.from, P.to, todayIso);
+  const R = fin && priorRange(P.key, fin.from, fin.to);
+  fillCompare(box, R ? R.label : extra ? 'a month ago' : null, async () => {
+    const W = {};
+    if (R) {
+      const lo = [R.from, fin.from].sort()[0], hi = [fin.to, R.to].sort()[1];
+      const from = isoD(monthStart(fromIso(lo))), to = [isoD(monthEnd(fromIso(hi))), todayIso].sort()[0]; // whole months: the same pieces other pages load
+      const [att, cen] = await Promise.all([attendedRows(from, to), censusRows(from, to)]);
+      const N = summarize(att, cen, fin.from, fin.to, todayIso), B = summarize(att, cen, R.from, R.to, todayIso);
+      const sub = (fin.live ? spanLabel(fin.from, fin.to) + ' vs ' : 'vs ') + R.label;
+      W.att = cmpWords(N.attended, B.attended, { good: 'up', sub });
+      W.ppl = cmpWords(N.people, B.people, { good: 'up', sub });
+      W.rate = N.rate != null && B.rate != null ? cmpWords(N.rate, B.rate, { pts: true, good: 'up', fmt: v => Math.round(100 * v) + '%', sub }) : null;
+      W.unm = cmpWords(N.unmarked.length, B.unmarked.length, { good: 'down', sub });
+    }
+    if (extra) Object.assign(W, await extra());
+    return W;
+  });
+}
+// Today's clinic census against the census on the same date last month (LightningStep's census by date range).
+async function clinicCompare(nowCount, programs, key) {
+  const d = sameMonthDay(today0(), -1), iso = isoD(d);
+  const rows = await clinicCensusRows(iso, iso);
+  const before = new Set(rows.filter(r => !programs || programs.includes(r.program)).map(r => r.client)).size;
+  const W = {}; W[key || 'cen'] = cmpWords(nowCount, before, { good: 'up', sub: 'vs ' + shortDate(d) + ', a month ago' }); return W;
+}

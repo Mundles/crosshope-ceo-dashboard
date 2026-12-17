@@ -61,10 +61,10 @@ function soFarTile(S, progs) {
   const rest = progs.filter(p => lead.indexOf(p) < 0 && S.soFarBy[p] && S.soFarBy[p].avg != null).map(p => p + ' ' + Math.round(S.soFarBy[p].avg));
   return tile('Days in care so far' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), n ? String(Math.round(sum / n)) : '—', 'Average since program admission' + (rest.length ? ' · ' + rest.join(' · ') + ' days' : ', ' + n + ' ' + pl(n, 'person', 'people')));
 }
-function stayTile(T, progs) {
+function stayTile(T, progs, extra) {
   const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs, A = stayAvgFor(T, lead);
   const rest = progs.filter(p => lead.indexOf(p) < 0 && T.byProgram[p] && T.byProgram[p].avg != null).map(p => p + ' ' + Math.round(T.byProgram[p].avg));
-  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates');
+  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates', false, extra);
 }
 RENDER.census = async box => {
   const st = censusState(); const todayIso = isoD(today0()); const isToday = st.r === 'today';
@@ -80,9 +80,9 @@ RENDER.census = async box => {
     const inP = r => { const p = clinicProgram(r.program); return p && st.programs.includes(p); };
     const nAdm = adm.filter(inP).length, nDc = dc.filter(inP).length;
     box.append($$('div', { cls: 'tiles mt' },
-      tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true),
-      tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today'),
-      tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today'),
+      tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true, cmpSlot('now')),
+      tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today', false, cmpSlot('adm7')),
+      tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today', false, cmpSlot('dc7')),
       soFarTile(S, st.programs)));
     const cols = [{ h: g.label, v: r => r.label, w: '34%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
     if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText });
@@ -93,7 +93,16 @@ RENDER.census = async box => {
         table(S.rows, cols, { foot: ['Total', fmtN(S.people), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these programs.', maxH: '560px' }),
         $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'People are counted once in the total. The files hold counts only, no patient names.' })),
       $$('section', { cls: 'card' }, $$('h2', { text: 'Share of today’s census' }), hbars(S.rows.slice(0, 12).map(r => [r.label, r.people])))));
-    box.append(foot('Census from LightningStep’s census list.'));
+    box.append(foot('Census from LightningStep’s census list. Up and down lines: the census on the same date last month, and the 7 days before.'));
+    // 0.4.0: compared with a month ago (census) and the 7 days before (admitted, discharged)
+    const b0 = addDays(today0(), -13), b1 = addDays(today0(), -7);
+    fillCompare(box, 'a month ago', async () => {
+      const [W, admB, dcB] = await Promise.all([clinicCompare(S.people, st.programs, 'now'), admissions(isoD(b0), isoD(b1)), discharges(isoD(b0), isoD(b1))]);
+      const sub = 'vs ' + spanLabel(isoD(b0), isoD(b1));
+      W.adm7 = cmpWords(nAdm, admB.filter(inP).length, { good: 'up', sub });
+      W.dc7 = cmpWords(nDc, dcB.filter(inP).length, { sub });
+      return W;
+    });
     return;
   }
 
@@ -115,15 +124,15 @@ RENDER.census = async box => {
   const partW = S.perWeek.partial ? 'Part of one week (no whole week in these dates)' : 'Over ' + S.perWeek.n + ' whole ' + pl(S.perWeek.n, 'week', 'weeks') + ', Monday to Sunday';
   const partM = S.perMonth.partial ? 'Part of a month (no whole month in these dates)' : 'Over ' + S.perMonth.n + ' whole ' + pl(S.perMonth.n, 'month', 'months');
   box.append($$('div', { cls: 'tiles mt' },
-    tile('Average daily census', dec1(S.adc), fmtN(S.days) + ' census days over ' + S.nDays + ' ' + pl(S.nDays, 'day', 'days'), true),
-    tile('People served', fmtN(S.people), progCounts(peopleBy) || 'Nobody in these programs'),
-    tile('Average people per week', dec1(S.perWeek.avg), partW),
-    tile('Average people per month', dec1(S.perMonth.avg), partM)));
+    tile('Average daily census', dec1(S.adc), fmtN(S.days) + ' census days over ' + S.nDays + ' ' + pl(S.nDays, 'day', 'days'), true, cmpSlot('adc')),
+    tile('People served', fmtN(S.people), progCounts(peopleBy) || 'Nobody in these programs', false, cmpSlot('ppl')),
+    tile('Average people per week', dec1(S.perWeek.avg), partW, false, cmpSlot('pw')),
+    tile('Average people per month', dec1(S.perMonth.avg), partM, false, cmpSlot('pm'))));
   box.append($$('div', { cls: 'tiles mt' },
-    stayTile(T, st.programs),
-    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates'),
-    tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below'),
-    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance')));
+    stayTile(T, st.programs, cmpSlot('stay')),
+    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
+    tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below', false, cmpSlot('dc')),
+    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance', false, AR ? cmpSlot('rate') : null)));
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
@@ -151,5 +160,29 @@ RENDER.census = async box => {
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
-  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.'));
+  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
+  // 0.4.0 (Abigail: "compared with last month"): the same stretch before, for every tile
+  const R = priorRange(st.r, st.from, st.to);
+  fillCompare(box, R && R.label, async () => {
+    const lo = isoD(monthStart(fromIso(R.from))), hi = [isoD(monthEnd(fromIso(R.to))), todayIso].sort()[0]; // whole months: the same pieces other pages load
+    const fin = finishedPart(st.from, st.to, todayIso), RA = fin && hasGroups ? priorRange(st.r, fin.from, fin.to) : null;
+    const [cenB, admB, attB] = await Promise.all([clinicCensusRows(lo, hi), admissions(R.from, R.to),
+      RA ? Promise.all([attendedRows(isoD(monthStart(fromIso(RA.from))), [isoD(monthEnd(fromIso(RA.to))), todayIso].sort()[0]), censusRows(isoD(monthStart(fromIso(RA.from))), [isoD(monthEnd(fromIso(RA.to))), todayIso].sort()[0])]) : Promise.resolve(null)]);
+    const SB = censusStats(cenB, { from: R.from, to: R.to, programs: st.programs, by: 'program', todayIso });
+    const TB = stayStats(dcs, { from: R.from, to: R.to, programs: st.programs });
+    const lead = st.programs.filter(p => p === 'PHP' || p === 'IOP'), stayP = lead.length ? lead : st.programs;
+    const sub = 'vs ' + R.label, d1 = { dec: true, fmt: dec1, sub };
+    const W = {
+      adc: cmpWords(S.adc, SB.adc, Object.assign({ good: 'up' }, d1)), ppl: cmpWords(S.people, SB.people, { good: 'up', sub }),
+      pw: cmpWords(S.perWeek.avg, SB.perWeek.avg, Object.assign({ good: 'up' }, d1)), pm: cmpWords(S.perMonth.avg, SB.perMonth.avg, Object.assign({ good: 'up' }, d1)),
+      stay: cmpWords(stayAvgFor(T, stayP).avg, stayAvgFor(TB, stayP).avg, { dec: true, fmt: v => dec1(v) + ' days', sub }),
+      adm: cmpWords(admP.length, admB.filter(inP).length, { good: 'up', sub }), dc: cmpWords(T.discharges, TB.discharges, { sub })
+    };
+    if (RA && attB && AR) {
+      const N = summarize(att[0].filter(r => groupProgs.includes(r.program)), att[1].filter(r => groupProgs.includes(r.program)), fin.from, fin.to, todayIso);
+      const B = summarize(attB[0].filter(r => groupProgs.includes(r.program)), attB[1].filter(r => groupProgs.includes(r.program)), RA.from, RA.to, todayIso);
+      if (N.rate != null && B.rate != null) W.rate = cmpWords(N.rate, B.rate, { pts: true, good: 'up', fmt: v => Math.round(100 * v) + '%', sub: (fin.live ? spanLabel(fin.from, fin.to) + ' vs ' : 'vs ') + RA.label });
+    }
+    return W;
+  });
 };

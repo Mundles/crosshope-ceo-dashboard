@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.3.1
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization).
+// @version      0.4.0
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -21,7 +21,7 @@
 const IN_NODE = typeof window === 'undefined';
 if (!IN_NODE && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura

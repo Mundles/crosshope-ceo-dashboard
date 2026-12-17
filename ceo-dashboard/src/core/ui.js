@@ -14,6 +14,7 @@ const ICON = {
   census: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.4 5 2.8 5 5.8"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   report: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/>',
+  board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M7 12l3-3 2 2 4-4"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
@@ -60,6 +61,9 @@ h2{margin:0;font-size:17px;font-weight:700}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
 .tile .l{font-size:13px;font-weight:600;color:var(--text2)}.tile .n{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;line-height:1.15}.tile .s{font-size:13px;color:var(--text2)}
 .tile.dark{background:var(--navy);border-color:var(--navy);color:#fff}.tile.dark .l,.tile.dark .s{color:#C9D8EA}
+.cmp{margin-top:8px;font-size:12.5px;line-height:1.35}.cmp .m{font-weight:600;display:flex;gap:5px;align-items:baseline}.cmp .a{font-size:10px}.cmp .w{color:var(--text2)}
+.cmp.good .m{color:var(--ok)}.cmp.bad .m{color:var(--need)}.cmp.flat .m,.cmp.same .m{color:#374151}.cmp.wait{color:var(--text2);font-style:italic}
+.tile.dark .cmp.good .m{color:#86EFD8}.tile.dark .cmp.bad .m{color:#FDBA8C}.tile.dark .cmp.flat .m,.tile.dark .cmp.same .m,.tile.dark .cmp .w,.tile.dark .cmp.wait{color:#C9D8EA}
 .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .grid2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
@@ -117,15 +121,31 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .loading{color:var(--text2);padding:18px 0}
 .foot{margin-top:20px;font-size:12px;color:var(--text2)}
 details.more summary{cursor:pointer;font-weight:600;padding:4px 0}
+.board .bhead{display:flex;gap:18px;align-items:center;padding-bottom:12px;margin-bottom:4px;border-bottom:2px solid var(--navy)}.board .bhead h2{font-size:20px}
+.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
+table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weight:600}table.t td.chg.bad{color:var(--need);font-weight:600}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2e,.form{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){nav.side{max-width:none;flex:1 1 100%;flex-direction:row;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff}nav.side a{white-space:nowrap}nav.side .div,nav.side .lbl,nav.side .saved,nav.side .note{display:none}main{padding:18px 14px 40px}.tiles,.lists,.boxes{grid-template-columns:minmax(0,1fr)}.plist{columns:1}.top{padding:8px 12px}}
-@media print{.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
+@media print{body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
 function toast(t, ms) { const el = $$('div', { cls: 'toast', role: 'status', text: t }); document.body.append(el); setTimeout(() => el.remove(), ms || 2800); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const ta = $$('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = t; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
 function download(name, bytesOrText, type) { const b = new Blob([bytesOrText], { type }); const u = URL.createObjectURL(b); const a = $$('a', { href: u, download: name, style: 'display:none' }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1500); }
-const tile = (label, big, sub, dark) => $$('div', { cls: 'tile' + (dark ? ' dark' : '') }, $$('div', { cls: 'l', text: label }), $$('div', { cls: 'n', text: big }), $$('div', { cls: 's', text: sub || '' }));
+const tile = (label, big, sub, dark, extra) => $$('div', { cls: 'tile' + (dark ? ' dark' : '') }, $$('div', { cls: 'l', text: label }), $$('div', { cls: 'n', text: big }), $$('div', { cls: 's', text: sub || '' }), extra || null);
+// 0.4.0: the compared-with line in a tile. A slot shows "Comparing..." until fillCompare puts the line in.
+function cmpEl(w) { if (!w) return null; return $$('div', { cls: 'cmp ' + w.kind }, $$('div', { cls: 'm' }, $$('span', { cls: 'a', 'aria-hidden': 'true', text: w.arrow }), w.main), $$('div', { cls: 'w', text: w.sub })); }
+const cmpSlot = id => $$('div', { cls: 'cmp wait', 'data-cmp': id });
+// Fills every slot in box once work() resolves to {slot id: words}. Slots it has no words for are removed. Nothing
+// here holds up the page: the tiles show first, the comparison follows.
+function fillCompare(box, label, work) {
+  const slots = () => [...box.querySelectorAll('[data-cmp]')];
+  if (!label) { slots().forEach(e => e.remove()); return; }
+  slots().forEach(e => { e.textContent = 'Comparing with ' + label + '…'; });
+  const myRoute = ROUTE_N;
+  Promise.resolve().then(work).then(W => { if (myRoute !== ROUTE_N) return; slots().forEach(e => { const el = cmpEl((W || {})[e.getAttribute('data-cmp')]); if (el) e.replaceWith(el); else e.remove(); }); })
+    .catch(err => { if (myRoute !== ROUTE_N) return; console.error(err); slots().forEach(e => { e.textContent = err && err.signedOut ? '' : 'Couldn’t load ' + label + ' to compare.'; }); });
+}
 const status = (kind, word) => $$('span', { cls: 'st ' + kind, text: word });
 const loadingBox = t => $$('div', { cls: 'loading', text: t || 'Loading from LightningStep…' });
 const lsLink = (label, path, cls) => $$('a', { cls: cls || 'btn small', href: path, target: '_blank', rel: 'noopener' }, label, svgIcon(ICON.ext, 14));

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.3.1
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization).
+// @version      0.4.0
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -21,7 +21,7 @@
 const IN_NODE = typeof window === 'undefined';
 if (!IN_NODE && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
@@ -364,9 +364,120 @@ function stayAvgFor(T, progs) { let n = 0, sum = 0; progs.forEach(p => { const b
 const days1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US') + ' ' + pl(Math.round(n * 10) / 10, 'day', 'days');
 const dec1 = n => n == null ? '—' : (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+// ---------- compared with the stretch before (Abigail, through Mendy, 17 Dec 2026: "compared with last month") ----------
+// Each tile gets a small line: up or down from the same stretch before, and which dates were compared.
+//   This month so far  -> the same days last month (Dec 1 to 16 vs Nov 1 to 16)
+//   A whole month      -> the month before (November vs October)
+//   This week so far   -> the same days last week
+//   One day            -> the same weekday a week before
+//   Last 3 months      -> the 3 months before, same days
+//   Your own dates     -> the same number of days just before (up to about 3 months)
+//   Year to date       -> no line: LightningStep has no CrossHope history from last year to compare with.
+// Attendance counts change during the day, so a stretch that includes today compares finished days only
+// (through yesterday), and the line says which dates.
+const sameMonthDay = (d, k) => { const t = new Date(d.getFullYear(), d.getMonth() + k, 1); return new Date(t.getFullYear(), t.getMonth(), Math.min(d.getDate(), monthEnd(t).getDate())); };
+// "Nov 1 to 16", "Nov 1", "Nov 28 to Dec 4", with the year when it isn't this year
+function spanLabel(from, to) {
+  const a = fromIso(from), b = fromIso(to); const y = new Date().getFullYear();
+  const s = isoD(a) === isoD(b) ? shortDate(a) : shortDate(a) + ' to ' + (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? b.getDate() : shortDate(b));
+  return s + (b.getFullYear() !== y || a.getFullYear() !== b.getFullYear() ? ', ' + b.getFullYear() : '');
+}
+// key: yesterday, week, month, last, last3, ytd, or anything else for your own dates. Returns {from, to, label} or null.
+function priorRange(key, from, to) {
+  const F = fromIso(from), T = fromIso(to); if (!F || !T || F > T) return null;
+  const out = (a, b, label) => ({ from: isoD(a), to: isoD(b), label: label || spanLabel(isoD(a), isoD(b)) });
+  if (key === 'ytd') return null;
+  if (key === 'yesterday' || key === 'week') return out(addDays(F, -7), addDays(T, -7));
+  if (key === 'month') return out(sameMonthDay(F, -1), sameMonthDay(T, -1));
+  if (key === 'last') { const a = monthStart(addDays(F, -1)); return out(a, monthEnd(a), MONTHS[a.getMonth()] + (a.getFullYear() !== new Date().getFullYear() ? ' ' + a.getFullYear() : '')); }
+  if (key === 'last3') return out(sameMonthDay(F, -3), sameMonthDay(T, -3));
+  const n = dayDiff(T, F) + 1; if (n > 93) return null;
+  return out(addDays(F, -n), addDays(F, -1));
+}
+// The finished part of a stretch: through yesterday when it reaches today. null when nothing is finished yet.
+function finishedPart(from, to, todayIso) {
+  if (to < todayIso) return { from, to, live: false };
+  const y = isoD(addDays(fromIso(todayIso), -1)); return y < from ? null : { from, to: y, live: true };
+}
+// The words for one line. o: {label (what it is compared with), good: 'up'|'down'|null, fmt, pts (a rate: change in
+// points), dec (one decimal), sub (the line under it)}. kind: good, bad, flat (neither way is better) or same.
+function cmpWords(now, before, o) {
+  if (now == null || before == null || !isFinite(now) || !isFinite(before)) return null;
+  const f = o.fmt || fmtN; let d, amt;
+  if (o.pts) { d = Math.round(now * 100) - Math.round(before * 100); amt = Math.abs(d) + ' ' + (Math.abs(d) === 1 ? 'point' : 'points'); }
+  else if (o.dec) { d = Math.round(now * 10) - Math.round(before * 10); amt = f(Math.abs(d) / 10); d = d / 10; }
+  else { d = Math.round(now) - Math.round(before); amt = f(Math.abs(d)) + (before >= 10 ? ' (' + Math.round(100 * Math.abs(d) / before) + '%)' : ''); }
+  const sub = o.sub || 'vs ' + o.label;
+  if (!d) return { kind: 'same', arrow: '=', main: 'Same as before (' + f(before) + ')', sub };
+  const up = d > 0, kind = o.good === 'up' ? (up ? 'good' : 'bad') : o.good === 'down' ? (up ? 'bad' : 'good') : 'flat';
+  return { kind, arrow: up ? '▲' : '▼', main: (up ? 'Up ' : 'Down ') + amt + ' from ' + f(before), sub };
+}
+
+// ---------- board summary: one month against the month before (Abigail, through Mendy, 17 Dec 2026) ----------
+// One page for the board, to print, save as PDF or paste in an email. Counts only, no patient names.
+// Each row: [label, this, before, kind, good]. kind: n (a count), dec (one decimal), days, pct (a share or rate).
+// good: 'up' or 'down' when one way is better, null when neither is (stays, discharges, payer shares).
+// noArrow: shown for this period only (e.g. "not charged yet": older months have had longer to be charged).
+function boardFigures(D) {
+  const P = D.cur, B = D.prev, t = D.todayIso;
+  const cs = w => censusStats(D.cen, { from: w.from, to: w.to, programs: CLINIC_PROGRAMS, by: 'program', todayIso: t });
+  const ct = w => censusStats(D.cen, { from: w.from, to: w.to, programs: CLINIC_PROGRAMS, by: 'ptype', todayIso: t });
+  const st = w => stayStats(D.dcs, { from: w.from, to: w.to, programs: CLINIC_PROGRAMS });
+  const ad = w => D.adm.filter(r => r.date >= w.from && r.date <= w.to && clinicProgram(r.program));
+  const at = w => summarize(D.att, D.cenPI, w.from, w.to, t);
+  const [C1, C0, Y1, Y0, S1, S0, A1, A0, T1, T0] = [cs(P), cs(B), ct(P), ct(B), st(P), st(B), ad(P), ad(B), at(P), at(B)];
+  const progs = CLINIC_PROGRAMS.filter(p => C1.byProgram[p].days || C0.byProgram[p].days);
+  const census = [['Average daily census', C1.adc, C0.adc, 'dec', 'up']]
+    .concat(progs.map(p => ['    ' + p, C1.byProgram[p].adc, C0.byProgram[p].adc, 'dec', 'up']))
+    .concat([['People served', C1.people, C0.people, 'n', 'up'], ['Admissions', A1.length, A0.length, 'n', 'up'], ['Discharges', S1.discharges, S0.discharges, 'n', null]]);
+  const stayRow = (label, L) => { const a = stayAvgFor(S1, L), b = stayAvgFor(S0, L); return a.avg == null && b.avg == null ? null : [label, a.avg, b.avg, 'days', null]; };
+  const stays = [stayRow('Average stay, PHP and IOP', ['PHP', 'IOP']), stayRow('Average stay, OP', ['OP']), stayRow('Average stay, OBOT/OP and OBOT', ['OBOT/OP', 'OBOT'])].filter(Boolean);
+  const attendance = [
+    ['Attended days', T1.attended, T0.attended, 'n', 'up'], ['People who attended', T1.people, T0.people, 'n', 'up'],
+    ['Showed up (attended of weekday census days)', T1.rate, T0.rate, 'pct', 'up'], ['Weekdays nobody marked', T1.unmarked.length, T0.unmarked.length, 'n', 'down'],
+    ['Attended days charged so far', T1.charged, T0.charged, 'n', null, true]];
+  const types = {}; Y1.rows.concat(Y0.rows).forEach(r => { types[r.key] = 1; });
+  const share = (Y, k) => { const r = Y.rows.find(x => x.key === k); return r ? r.share : 0; };
+  const payers = Object.keys(types).sort((a, b) => share(Y1, b) - share(Y1, a) || a.localeCompare(b)).map(k => [k, share(Y1, k), share(Y0, k), 'pct', null]);
+  const left = {}; Object.keys(S1.types).concat(Object.keys(S0.types)).forEach(k => { left[k] = 1; });
+  const howLeft = Object.keys(left).sort((a, b) => (S1.types[b] || 0) - (S1.types[a] || 0) || a.localeCompare(b)).map(k => [k, S1.types[k] || 0, S0.types[k] || 0, 'n', null]);
+  return [
+    { title: 'Census, all clinic programs', rows: census.concat(stays) },
+    { title: 'Group attendance, PHP and IOP', rows: attendance },
+    { title: 'Census days by payer type (share)', rows: payers },
+    { title: 'How people left (discharges by type)', rows: howLeft }
+  ].filter(s => s.rows.length);
+}
+// One value, the way the board page shows it
+function boardVal(v, kind) { if (v == null || (typeof v === 'number' && !isFinite(v))) return '—'; return kind === 'pct' ? Math.round(100 * v) + '%' : kind === 'dec' ? dec1(v) : kind === 'days' ? days1(v) : fmtN(v); }
+// The change column: "+9 (8%)", "−4 points", "+0.8 days", "No change"
+function boardChange(a, b, kind) {
+  if (a == null || b == null || !isFinite(a) || !isFinite(b)) return '—';
+  const sign = d => d > 0 ? '+' : '−';
+  if (kind === 'pct') { const d = Math.round(a * 100) - Math.round(b * 100); return d ? sign(d) + Math.abs(d) + (Math.abs(d) === 1 ? ' point' : ' points') : 'No change'; }
+  if (kind === 'dec' || kind === 'days') { const d = Math.round(a * 10) - Math.round(b * 10); return d ? sign(d) + (Math.abs(d) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + (kind === 'days' ? ' days' : '') : 'No change'; }
+  const d = Math.round(a) - Math.round(b); return d ? sign(d) + fmtN(Math.abs(d)) + (b >= 10 ? ' (' + Math.round(100 * Math.abs(d) / b) + '%)' : '') : 'No change';
+}
+function boardDir(a, b, kind, good) {
+  if (a == null || b == null || !isFinite(a) || !isFinite(b) || !good) return '';
+  const d = kind === 'pct' ? Math.round(a * 100) - Math.round(b * 100) : kind === 'n' ? Math.round(a) - Math.round(b) : Math.round(a * 10) - Math.round(b * 10);
+  return !d ? '' : (d > 0) === (good === 'up') ? 'good' : 'bad';
+}
+// Plain text for an email or Teams (no names)
+function boardText(title, curName, prevName, sections) {
+  const lines = [title, ''];
+  sections.forEach(s => {
+    lines.push(s.title);
+    s.rows.forEach(r => { const [label, a, b, kind, , noArrow] = r; lines.push('- ' + label.trim() + ': ' + boardVal(a, kind) + (noArrow ? '' : ' (' + prevName + ' ' + boardVal(b, kind) + ', ' + boardChange(a, b, kind).replace(/^No change$/, 'no change') + ')')); });
+    lines.push('');
+  });
+  lines.push('Source: LightningStep, CrossHope clinic (PHP, IOP, OP, OBOT/OP, OBOT). Gaba/Springs nursing homes and test patients left out. No patient names.');
+  return lines.join('\n');
+}
+
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS, priorRange, finishedPart, cmpWords, spanLabel, boardFigures, boardVal, boardChange, boardDir, boardText };
   return;
 }
 
@@ -508,6 +619,7 @@ const ICON = {
   census: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.8.4 5 2.8 5 5.8"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   report: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/>',
+  board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M7 12l3-3 2 2 4-4"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
@@ -554,6 +666,9 @@ h2{margin:0;font-size:17px;font-weight:700}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
 .tile .l{font-size:13px;font-weight:600;color:var(--text2)}.tile .n{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;line-height:1.15}.tile .s{font-size:13px;color:var(--text2)}
 .tile.dark{background:var(--navy);border-color:var(--navy);color:#fff}.tile.dark .l,.tile.dark .s{color:#C9D8EA}
+.cmp{margin-top:8px;font-size:12.5px;line-height:1.35}.cmp .m{font-weight:600;display:flex;gap:5px;align-items:baseline}.cmp .a{font-size:10px}.cmp .w{color:var(--text2)}
+.cmp.good .m{color:var(--ok)}.cmp.bad .m{color:var(--need)}.cmp.flat .m,.cmp.same .m{color:#374151}.cmp.wait{color:var(--text2);font-style:italic}
+.tile.dark .cmp.good .m{color:#86EFD8}.tile.dark .cmp.bad .m{color:#FDBA8C}.tile.dark .cmp.flat .m,.tile.dark .cmp.same .m,.tile.dark .cmp .w,.tile.dark .cmp.wait{color:#C9D8EA}
 .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .grid2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
@@ -611,15 +726,31 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .loading{color:var(--text2);padding:18px 0}
 .foot{margin-top:20px;font-size:12px;color:var(--text2)}
 details.more summary{cursor:pointer;font-weight:600;padding:4px 0}
+.board .bhead{display:flex;gap:18px;align-items:center;padding-bottom:12px;margin-bottom:4px;border-bottom:2px solid var(--navy)}.board .bhead h2{font-size:20px}
+.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
+table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weight:600}table.t td.chg.bad{color:var(--need);font-weight:600}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2e,.form{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){nav.side{max-width:none;flex:1 1 100%;flex-direction:row;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff}nav.side a{white-space:nowrap}nav.side .div,nav.side .lbl,nav.side .saved,nav.side .note{display:none}main{padding:18px 14px 40px}.tiles,.lists,.boxes{grid-template-columns:minmax(0,1fr)}.plist{columns:1}.top{padding:8px 12px}}
-@media print{.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
+@media print{body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
 function toast(t, ms) { const el = $$('div', { cls: 'toast', role: 'status', text: t }); document.body.append(el); setTimeout(() => el.remove(), ms || 2800); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const ta = $$('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = t; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
 function download(name, bytesOrText, type) { const b = new Blob([bytesOrText], { type }); const u = URL.createObjectURL(b); const a = $$('a', { href: u, download: name, style: 'display:none' }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1500); }
-const tile = (label, big, sub, dark) => $$('div', { cls: 'tile' + (dark ? ' dark' : '') }, $$('div', { cls: 'l', text: label }), $$('div', { cls: 'n', text: big }), $$('div', { cls: 's', text: sub || '' }));
+const tile = (label, big, sub, dark, extra) => $$('div', { cls: 'tile' + (dark ? ' dark' : '') }, $$('div', { cls: 'l', text: label }), $$('div', { cls: 'n', text: big }), $$('div', { cls: 's', text: sub || '' }), extra || null);
+// 0.4.0: the compared-with line in a tile. A slot shows "Comparing..." until fillCompare puts the line in.
+function cmpEl(w) { if (!w) return null; return $$('div', { cls: 'cmp ' + w.kind }, $$('div', { cls: 'm' }, $$('span', { cls: 'a', 'aria-hidden': 'true', text: w.arrow }), w.main), $$('div', { cls: 'w', text: w.sub })); }
+const cmpSlot = id => $$('div', { cls: 'cmp wait', 'data-cmp': id });
+// Fills every slot in box once work() resolves to {slot id: words}. Slots it has no words for are removed. Nothing
+// here holds up the page: the tiles show first, the comparison follows.
+function fillCompare(box, label, work) {
+  const slots = () => [...box.querySelectorAll('[data-cmp]')];
+  if (!label) { slots().forEach(e => e.remove()); return; }
+  slots().forEach(e => { e.textContent = 'Comparing with ' + label + '…'; });
+  const myRoute = ROUTE_N;
+  Promise.resolve().then(work).then(W => { if (myRoute !== ROUTE_N) return; slots().forEach(e => { const el = cmpEl((W || {})[e.getAttribute('data-cmp')]); if (el) e.replaceWith(el); else e.remove(); }); })
+    .catch(err => { if (myRoute !== ROUTE_N) return; console.error(err); slots().forEach(e => { e.textContent = err && err.signedOut ? '' : 'Couldn’t load ' + label + ' to compare.'; }); });
+}
 const status = (kind, word) => $$('span', { cls: 'st ' + kind, text: word });
 const loadingBox = t => $$('div', { cls: 'loading', text: t || 'Loading from LightningStep…' });
 const lsLink = (label, path, cls) => $$('a', { cls: cls || 'btn small', href: path, target: '_blank', rel: 'noopener' }, label, svgIcon(ICON.ext, 14));
@@ -659,6 +790,7 @@ const PAGES = [
   { id: 'attendance', name: 'Attendance', icon: 'attend', period: true },
   { id: 'census', name: 'Census and stays', icon: 'census' },
   { id: 'money', name: 'Money and follow-through', icon: 'money' },
+  { id: 'board', name: 'Board summary', icon: 'board' },
   { id: 'report', name: 'Build a report', icon: 'report' }
 ];
 const SAVED_KEY = 'ceoDashSavedReports'; // report settings only (dates, programs, split). Never patient data.
@@ -775,10 +907,10 @@ RENDER.home = async box => {
   const S = D.S; const c = censusSplit(now); const F = followThrough(now, day, S);
   box.append($$('h1', { text: greeting() }), $$('p', { cls: 'sub', text: longDate(today0()) + ' · CrossHope clinic, PHP and IOP · ' + P.line + (S.todayOpen && P.key !== 'yesterday' && P.key !== 'last' ? ' (today not marked yet)' : '') }));
   box.append($$('div', { cls: 'tiles' },
-    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : '')),
-    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
+    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : ''), false, cmpSlot('att')),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, cmpSlot('rate')),
     tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge'),
-    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes')));
+    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes', false, cmpSlot('cen'))));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
   const holToday = holidayName(todayIso);
@@ -806,9 +938,40 @@ RENDER.home = async box => {
       $$('a', { cls: 'btn soft', href: hashFor('attendance', { p: 'last' }) }, 'Last month’s attendance'),
       $$('a', { cls: 'btn soft', href: hashFor('today') }, 'Today’s check-in'),
       $$('button', { cls: 'btn', type: 'button', onclick: async () => toast(await copyText(summaryText(P, S, now)) ? 'Copied. Paste it into an email or Teams. It has no patient names.' : 'Copy didn’t work.') }, svgIcon(ICON.copy, 16), 'Copy summary for email or Teams'),
+      $$('a', { cls: 'btn', href: hashFor('board') }, svgIcon(ICON.board, 16), 'Board summary (print or email)'),
       $$('a', { cls: 'btn', href: hashFor('report') }, 'Build a report')))));
-  box.append(foot('From LightningStep, CrossHope (location 21), PHP and IOP. Attended days are days marked present (the same rows as LightningStep’s report "Attended Days", report 14). Census days are days admitted. Test patients are left out.'));
+  box.append(foot('From LightningStep, CrossHope (location 21), PHP and IOP. Attended days are days marked present (the same rows as LightningStep’s report "Attended Days", report 14). Census days are days admitted. Test patients are left out. Up and down lines compare with the same stretch before; "No charge yet" has none, because older days have had longer to be charged.'));
+  attCompare(box, P, () => clinicCompare(c.clinic, null));
 };
+// 0.4.0 (Abigail: "compared with last month"): the lines under the attendance tiles. A stretch that reaches today
+// compares finished days only (through yesterday), so a morning with nothing marked yet doesn't show as a drop.
+function attCompare(box, P, extra) {
+  const todayIso = isoD(today0()); const fin = finishedPart(P.from, P.to, todayIso);
+  const R = fin && priorRange(P.key, fin.from, fin.to);
+  fillCompare(box, R ? R.label : extra ? 'a month ago' : null, async () => {
+    const W = {};
+    if (R) {
+      const lo = [R.from, fin.from].sort()[0], hi = [fin.to, R.to].sort()[1];
+      const from = isoD(monthStart(fromIso(lo))), to = [isoD(monthEnd(fromIso(hi))), todayIso].sort()[0]; // whole months: the same pieces other pages load
+      const [att, cen] = await Promise.all([attendedRows(from, to), censusRows(from, to)]);
+      const N = summarize(att, cen, fin.from, fin.to, todayIso), B = summarize(att, cen, R.from, R.to, todayIso);
+      const sub = (fin.live ? spanLabel(fin.from, fin.to) + ' vs ' : 'vs ') + R.label;
+      W.att = cmpWords(N.attended, B.attended, { good: 'up', sub });
+      W.ppl = cmpWords(N.people, B.people, { good: 'up', sub });
+      W.rate = N.rate != null && B.rate != null ? cmpWords(N.rate, B.rate, { pts: true, good: 'up', fmt: v => Math.round(100 * v) + '%', sub }) : null;
+      W.unm = cmpWords(N.unmarked.length, B.unmarked.length, { good: 'down', sub });
+    }
+    if (extra) Object.assign(W, await extra());
+    return W;
+  });
+}
+// Today's clinic census against the census on the same date last month (LightningStep's census by date range).
+async function clinicCompare(nowCount, programs, key) {
+  const d = sameMonthDay(today0(), -1), iso = isoD(d);
+  const rows = await clinicCensusRows(iso, iso);
+  const before = new Set(rows.filter(r => !programs || programs.includes(r.program)).map(r => r.client)).size;
+  const W = {}; W[key || 'cen'] = cmpWords(nowCount, before, { good: 'up', sub: 'vs ' + shortDate(d) + ', a month ago' }); return W;
+}
 
 // ---------- Today's check-in ----------
 // Who is on today's PHP and IOP list and who has been marked attended, from LightningStep's Attendance page lists.
@@ -884,10 +1047,10 @@ RENDER.attendance = async box => {
   box.append($$('h1', { text: 'Attendance' }), $$('p', { cls: 'sub', text: 'PHP and IOP at CrossHope · ' + P.label + ': ' + P.line }));
   box.append($$('div', { cls: 'info' }, $$('b', { text: 'Attended days' }), ' are days someone was marked present: days delivered, the number to use for sessions and revenue. ', $$('b', { text: 'Census days' }), ' are days someone was admitted, weekends included.'));
   box.append($$('div', { cls: 'tiles' },
-    tile('Attended days', fmtN(S.attended), 'Marked present'),
-    tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet'),
-    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only'),
-    tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''))));
+    tile('Attended days', fmtN(S.attended), 'Marked present', false, cmpSlot('att')),
+    tile('People', fmtN(S.people), S.byProgram.map(r => r.key + ' ' + r.ppl).join(' · ') || 'Nobody marked yet', false, cmpSlot('ppl')),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, cmpSlot('rate')),
+    tile('Weekdays not marked', String(S.unmarked.length), (S.unmarked.length ? S.unmarked.map(d => shortDate(fromIso(d))).join(', ') : (S.todayOpen ? 'Only today, not done yet' : 'Every open weekday has marks')) + (S.closed.length ? ' · Closed: ' + closedLine(S.closed) : ''), false, cmpSlot('unm'))));
   const dayList = () => { const L = D.att.filter(inP).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name));
     const rows = [['Date', 'Name', 'MRN', 'Program', 'Payer', 'Charged']].concat(L.map(r => [usDate(fromIso(r.date)), r.name, r.mrn, r.program, payerLabel(r.payor), r.charged ? 'Yes' : 'No']));
     download('CrossHope attended days ' + P.from + ' to ' + P.to + '.xlsx', xlsxBytes('Attended days', rows, 'CrossHope attended days, PHP and IOP, ' + P.line), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };
@@ -909,6 +1072,7 @@ RENDER.attendance = async box => {
   box.append($$('details', { cls: 'card mt more' }, $$('summary', { text: 'Everyone in PHP or IOP, ' + P.label.toLowerCase() + ' (' + people.length + ')' }), $$('div', { class: 'mt' }),
     table(people, [{ h: 'Name', v: r => r.label, w: '34%' }, { h: 'Attended days', v: r => r.att, r: true }, { h: 'Census days', v: r => r.cen, r: true }, { h: 'Showed up', v: r => r.rate || 0, r: true, render: r => r.rate == null ? '—' : Math.round(100 * r.rate) + '%' }, { h: 'No charge yet', v: r => r.gap, r: true }], { maxH: '480px' })));
   box.append(foot('From LightningStep, CrossHope (location 21). Attended days: report 14. Census days: census by date range. Census today and payer mix: the Home page census (primary payer on each row). Admissions and discharges: the admissions dashboard. Test patients are left out.'));
+  attCompare(box, P); // 0.4.0
 };
 
 // ---------- Census and stays: every clinic program, today or any dates, grouped any way (Abigail, 17 Dec 2026) ----------
@@ -973,10 +1137,10 @@ function soFarTile(S, progs) {
   const rest = progs.filter(p => lead.indexOf(p) < 0 && S.soFarBy[p] && S.soFarBy[p].avg != null).map(p => p + ' ' + Math.round(S.soFarBy[p].avg));
   return tile('Days in care so far' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), n ? String(Math.round(sum / n)) : '—', 'Average since program admission' + (rest.length ? ' · ' + rest.join(' · ') + ' days' : ', ' + n + ' ' + pl(n, 'person', 'people')));
 }
-function stayTile(T, progs) {
+function stayTile(T, progs, extra) {
   const day = progs.filter(p => p === 'PHP' || p === 'IOP'), lead = day.length ? day : progs, A = stayAvgFor(T, lead);
   const rest = progs.filter(p => lead.indexOf(p) < 0 && T.byProgram[p] && T.byProgram[p].avg != null).map(p => p + ' ' + Math.round(T.byProgram[p].avg));
-  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates');
+  return tile('Average stay' + (day.length && day.length < progs.length ? ', ' + day.join(' and ') : ''), A.avg == null ? '—' : days1(A.avg), A.n ? A.n + ' ' + pl(A.n, 'discharge', 'discharges') + (rest.length ? ' · ' + rest.join(' · ') + ' days' : '') : 'Nobody discharged in these dates', false, extra);
 }
 RENDER.census = async box => {
   const st = censusState(); const todayIso = isoD(today0()); const isToday = st.r === 'today';
@@ -992,9 +1156,9 @@ RENDER.census = async box => {
     const inP = r => { const p = clinicProgram(r.program); return p && st.programs.includes(p); };
     const nAdm = adm.filter(inP).length, nDc = dc.filter(inP).length;
     box.append($$('div', { cls: 'tiles mt' },
-      tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true),
-      tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today'),
-      tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today'),
+      tile('On the census now', fmtN(S.people), progCounts(S.byProgram) || 'Nobody in these programs', true, cmpSlot('now')),
+      tile('Admitted, last 7 days', fmtN(nAdm), shortDate(addDays(today0(), -6)) + ' to today', false, cmpSlot('adm7')),
+      tile('Discharged, last 7 days', fmtN(nDc), shortDate(addDays(today0(), -6)) + ' to today', false, cmpSlot('dc7')),
       soFarTile(S, st.programs)));
     const cols = [{ h: g.label, v: r => r.label, w: '34%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }];
     if (st.by !== 'program') cols.push({ h: 'By program', v: r => r.progText });
@@ -1005,7 +1169,16 @@ RENDER.census = async box => {
         table(S.rows, cols, { foot: ['Total', fmtN(S.people), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these programs.', maxH: '560px' }),
         $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'People are counted once in the total. The files hold counts only, no patient names.' })),
       $$('section', { cls: 'card' }, $$('h2', { text: 'Share of today’s census' }), hbars(S.rows.slice(0, 12).map(r => [r.label, r.people])))));
-    box.append(foot('Census from LightningStep’s census list.'));
+    box.append(foot('Census from LightningStep’s census list. Up and down lines: the census on the same date last month, and the 7 days before.'));
+    // 0.4.0: compared with a month ago (census) and the 7 days before (admitted, discharged)
+    const b0 = addDays(today0(), -13), b1 = addDays(today0(), -7);
+    fillCompare(box, 'a month ago', async () => {
+      const [W, admB, dcB] = await Promise.all([clinicCompare(S.people, st.programs, 'now'), admissions(isoD(b0), isoD(b1)), discharges(isoD(b0), isoD(b1))]);
+      const sub = 'vs ' + spanLabel(isoD(b0), isoD(b1));
+      W.adm7 = cmpWords(nAdm, admB.filter(inP).length, { good: 'up', sub });
+      W.dc7 = cmpWords(nDc, dcB.filter(inP).length, { sub });
+      return W;
+    });
     return;
   }
 
@@ -1027,15 +1200,15 @@ RENDER.census = async box => {
   const partW = S.perWeek.partial ? 'Part of one week (no whole week in these dates)' : 'Over ' + S.perWeek.n + ' whole ' + pl(S.perWeek.n, 'week', 'weeks') + ', Monday to Sunday';
   const partM = S.perMonth.partial ? 'Part of a month (no whole month in these dates)' : 'Over ' + S.perMonth.n + ' whole ' + pl(S.perMonth.n, 'month', 'months');
   box.append($$('div', { cls: 'tiles mt' },
-    tile('Average daily census', dec1(S.adc), fmtN(S.days) + ' census days over ' + S.nDays + ' ' + pl(S.nDays, 'day', 'days'), true),
-    tile('People served', fmtN(S.people), progCounts(peopleBy) || 'Nobody in these programs'),
-    tile('Average people per week', dec1(S.perWeek.avg), partW),
-    tile('Average people per month', dec1(S.perMonth.avg), partM)));
+    tile('Average daily census', dec1(S.adc), fmtN(S.days) + ' census days over ' + S.nDays + ' ' + pl(S.nDays, 'day', 'days'), true, cmpSlot('adc')),
+    tile('People served', fmtN(S.people), progCounts(peopleBy) || 'Nobody in these programs', false, cmpSlot('ppl')),
+    tile('Average people per week', dec1(S.perWeek.avg), partW, false, cmpSlot('pw')),
+    tile('Average people per month', dec1(S.perMonth.avg), partM, false, cmpSlot('pm'))));
   box.append($$('div', { cls: 'tiles mt' },
-    stayTile(T, st.programs),
-    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates'),
-    tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below'),
-    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance')));
+    stayTile(T, st.programs, cmpSlot('stay')),
+    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
+    tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below', false, cmpSlot('dc')),
+    tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance', false, AR ? cmpSlot('rate') : null)));
 
   // census grouped
   const ra = st.by === 'week' || st.by === 'month';
@@ -1063,7 +1236,76 @@ RENDER.census = async box => {
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
-  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.'));
+  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
+  // 0.4.0 (Abigail: "compared with last month"): the same stretch before, for every tile
+  const R = priorRange(st.r, st.from, st.to);
+  fillCompare(box, R && R.label, async () => {
+    const lo = isoD(monthStart(fromIso(R.from))), hi = [isoD(monthEnd(fromIso(R.to))), todayIso].sort()[0]; // whole months: the same pieces other pages load
+    const fin = finishedPart(st.from, st.to, todayIso), RA = fin && hasGroups ? priorRange(st.r, fin.from, fin.to) : null;
+    const [cenB, admB, attB] = await Promise.all([clinicCensusRows(lo, hi), admissions(R.from, R.to),
+      RA ? Promise.all([attendedRows(isoD(monthStart(fromIso(RA.from))), [isoD(monthEnd(fromIso(RA.to))), todayIso].sort()[0]), censusRows(isoD(monthStart(fromIso(RA.from))), [isoD(monthEnd(fromIso(RA.to))), todayIso].sort()[0])]) : Promise.resolve(null)]);
+    const SB = censusStats(cenB, { from: R.from, to: R.to, programs: st.programs, by: 'program', todayIso });
+    const TB = stayStats(dcs, { from: R.from, to: R.to, programs: st.programs });
+    const lead = st.programs.filter(p => p === 'PHP' || p === 'IOP'), stayP = lead.length ? lead : st.programs;
+    const sub = 'vs ' + R.label, d1 = { dec: true, fmt: dec1, sub };
+    const W = {
+      adc: cmpWords(S.adc, SB.adc, Object.assign({ good: 'up' }, d1)), ppl: cmpWords(S.people, SB.people, { good: 'up', sub }),
+      pw: cmpWords(S.perWeek.avg, SB.perWeek.avg, Object.assign({ good: 'up' }, d1)), pm: cmpWords(S.perMonth.avg, SB.perMonth.avg, Object.assign({ good: 'up' }, d1)),
+      stay: cmpWords(stayAvgFor(T, stayP).avg, stayAvgFor(TB, stayP).avg, { dec: true, fmt: v => dec1(v) + ' days', sub }),
+      adm: cmpWords(admP.length, admB.filter(inP).length, { good: 'up', sub }), dc: cmpWords(T.discharges, TB.discharges, { sub })
+    };
+    if (RA && attB && AR) {
+      const N = summarize(att[0].filter(r => groupProgs.includes(r.program)), att[1].filter(r => groupProgs.includes(r.program)), fin.from, fin.to, todayIso);
+      const B = summarize(attB[0].filter(r => groupProgs.includes(r.program)), attB[1].filter(r => groupProgs.includes(r.program)), RA.from, RA.to, todayIso);
+      if (N.rate != null && B.rate != null) W.rate = cmpWords(N.rate, B.rate, { pts: true, good: 'up', fmt: v => Math.round(100 * v) + '%', sub: (fin.live ? spanLabel(fin.from, fin.to) + ' vs ' : 'vs ') + RA.label });
+    }
+    return W;
+  });
+};
+
+// ---------- Board summary: a month against the month before, one page to print or email (0.4.0) ----------
+function boardMonths() { const out = []; const t = today0(); for (let d = new Date(t.getFullYear(), t.getMonth() - 1, 1); d >= new Date(2026, 0, 1) && out.length < 24; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) out.push(isoD(d).slice(0, 7)); return out; }
+function boardWindows(m) {
+  const todayIso = isoD(today0());
+  if (m === 'now') {
+    const fin = finishedPart(isoD(monthStart(today0())), todayIso, todayIso); if (!fin) return null;
+    const R = priorRange('month', fin.from, fin.to);
+    return { cur: { from: fin.from, to: fin.to }, prev: { from: R.from, to: R.to }, curName: spanLabel(fin.from, fin.to), prevName: R.label, title: MONTHS[today0().getMonth()] + ' so far (' + spanLabel(fin.from, fin.to) + ', finished days)' };
+  }
+  const s = fromIso(m + '-01'); const e = monthEnd(s); const R = priorRange('last', isoD(s), isoD(e));
+  return { cur: { from: isoD(s), to: isoD(e) }, prev: { from: R.from, to: R.to }, curName: MONTHS[s.getMonth()], prevName: R.label, title: MONTHS[s.getMonth()] + ' ' + s.getFullYear() };
+}
+RENDER.board = async box => {
+  const months = boardMonths(); const m0 = APP.params.get('m');
+  const m = m0 === 'now' || months.includes(m0) ? m0 : (months[0] || 'now');
+  const W = boardWindows(m) || boardWindows(months[0]);
+  const todayIso = isoD(today0());
+  const lo = W.prev.from, hiLoad = [isoD(monthEnd(fromIso(W.cur.to))), todayIso].sort()[0]; // whole months: the same pieces other pages load
+  const [cen, att, cenPI, adm, dcs] = await Promise.all([clinicCensusRows(lo, hiLoad), attendedRows(lo, hiLoad), censusRows(lo, hiLoad), admissions(W.prev.from, W.cur.to), discharges(W.prev.from, W.cur.to)]);
+  const sections = boardFigures({ cen, att, cenPI, adm, dcs, cur: W.cur, prev: W.prev, todayIso });
+  const title = 'CrossHope summary: ' + W.title;
+  const pick = $$('select', { 'aria-label': 'Which month', style: 'font-size:14px;padding:8px;border:1px solid var(--line2);border-radius:8px;min-height:40px', onchange: e => go('board', { m: e.target.value }) },
+    $$('option', { value: 'now', text: MONTHS[today0().getMonth()] + ' so far', selected: m === 'now' ? true : null }),
+    months.map(k => { const d = fromIso(k + '-01'); return $$('option', { value: k, text: MONTHS[d.getMonth()] + ' ' + d.getFullYear(), selected: k === m ? true : null }); }));
+  const xRows = () => [['Measure', W.curName, W.prevName, 'Change']].concat(...sections.map(s => [[], [s.title]].concat(s.rows.map(r => [r[0].trim(), boardVal(r[1], r[3]), r[5] ? '' : boardVal(r[2], r[3]), r[5] ? '' : boardChange(r[1], r[2], r[3])]))));
+  box.append($$('div', { cls: 'noprint', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px' },
+    $$('h1', { text: 'Board summary', style: 'margin-right:auto' }), pick,
+    $$('button', { cls: 'btn main', type: 'button', onclick: () => window.print() }, 'Print or save as PDF'),
+    $$('button', { cls: 'btn', type: 'button', onclick: async () => toast(await copyText(boardText(title + ' (compared with ' + W.prevName + ')', W.curName, W.prevName, sections)) ? 'Copied. Paste it into an email or Teams. It has no patient names.' : 'Copy didn’t work.') }, svgIcon(ICON.copy, 16), 'Copy for email'),
+    $$('button', { cls: 'btn', type: 'button', onclick: () => download('CrossHope board summary ' + W.cur.from + ' to ' + W.cur.to + '.xlsx', xlsxBytes('Summary', xRows(), title + ', compared with ' + W.prevName), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') }, 'Excel')));
+  const sheet = $$('section', { cls: 'card board' },
+    $$('div', { cls: 'bhead' }, LOGO(), $$('div', {}, $$('h2', { text: title }), $$('p', { cls: 'note', style: 'margin:2px 0 0', text: 'Compared with ' + W.prevName + '. Prepared ' + longDate(today0()) + ' from LightningStep.' }))));
+  sections.forEach(s => {
+    const t = $$('table', { cls: 't bt' },
+      $$('thead', {}, $$('tr', {}, $$('th', { scope: 'col', text: s.title, style: 'width:46%' }), $$('th', { scope: 'col', cls: 'r', text: W.curName }), $$('th', { scope: 'col', cls: 'r', text: W.prevName }), $$('th', { scope: 'col', cls: 'r', text: 'Change' }))),
+      $$('tbody', {}, s.rows.map(r => { const [label, a, b, kind, good, noArrow] = r; const dir = noArrow ? '' : boardDir(a, b, kind, good); const ind = /^\s/.test(label);
+        return $$('tr', {}, $$('th', { scope: 'row', text: label.trim(), style: ind ? 'padding-left:26px;color:var(--text2)' : '' }), $$('td', { cls: 'r', text: boardVal(a, kind) }), $$('td', { cls: 'r', text: noArrow ? '' : boardVal(b, kind) }),
+          $$('td', { cls: 'r chg ' + dir, text: noArrow ? 'As of today' : boardChange(a, b, kind) })); })));
+    sheet.append(t);
+  });
+  sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
+  box.append(sheet);
+  box.append(foot('From LightningStep: census by date range, the Attended Days report (14), and the admissions and discharges lists.'));
 };
 
 // ---------- Money and follow-through ----------
@@ -1214,7 +1456,7 @@ function launcher() {
     const more = document.createElement('button'); more.type = 'button'; more.className = 'more'; more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false'); more.setAttribute('aria-label', 'CEO Dashboard: jump to a view');
     more.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
     const menu = document.createElement('div'); menu.id = 'ceo-menu'; menu.setAttribute('role', 'menu');
-    [['Open the dashboard', 'home?p=month', 'first'], ['Today’s check-in', 'today'], ['Yesterday’s attendance', 'attendance?p=yesterday'], ['This month’s attendance', 'attendance?p=month'], ['Last month’s attendance', 'attendance?p=last'], ['Census and stays', 'census'], ['Money and follow-through', 'money'], ['Build a report', 'report']].forEach(([label, h, cls]) => {
+    [['Open the dashboard', 'home?p=month', 'first'], ['Today’s check-in', 'today'], ['Yesterday’s attendance', 'attendance?p=yesterday'], ['This month’s attendance', 'attendance?p=month'], ['Last month’s attendance', 'attendance?p=last'], ['Census and stays', 'census'], ['Money and follow-through', 'money'], ['Board summary', 'board'], ['Build a report', 'report']].forEach(([label, h, cls]) => {
       const a = document.createElement('a'); a.href = DASH_URL + '#ceo/' + h; a.target = TAB_NAME; a.rel = 'opener'; a.setAttribute('role', 'menuitem'); a.textContent = label; if (cls) a.className = cls;
       a.addEventListener('click', () => close()); menu.appendChild(a);
     });

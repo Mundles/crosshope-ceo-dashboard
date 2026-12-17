@@ -7,6 +7,7 @@ const PAGES = [
   { id: 'attendance', name: 'Attendance', icon: 'attend', period: true },
   { id: 'census', name: 'Census and stays', icon: 'census' },
   { id: 'money', name: 'Money and follow-through', icon: 'money' },
+  { id: 'board', name: 'Board summary', icon: 'board' },
   { id: 'report', name: 'Build a report', icon: 'report' }
 ];
 const SAVED_KEY = 'ceoDashSavedReports'; // report settings only (dates, programs, split). Never patient data.
