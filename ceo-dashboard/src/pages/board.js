@@ -37,7 +37,7 @@ RENDER.board = async box => {
       $$('tbody', {}, s.rows.map(r => { const [label, a, b, kind, good, noArrow] = r; const dir = noArrow ? '' : boardDir(a, b, kind, good); const ind = /^\s/.test(label);
         return $$('tr', {}, $$('th', { scope: 'row', text: label.trim(), style: ind ? 'padding-left:26px;color:var(--text2)' : '' }), $$('td', { cls: 'r', text: boardVal(a, kind) }), $$('td', { cls: 'r', text: noArrow ? '' : boardVal(b, kind) }),
           $$('td', { cls: 'r chg ' + dir, text: noArrow ? 'As of today' : boardChange(a, b, kind) })); })));
-    sheet.append(t);
+    sheet.append($$('div', { cls: 'btwrap' }, t)); // 0.5.0: scrolls sideways on a narrow phone instead of spilling out
   });
   sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
   box.append(sheet);

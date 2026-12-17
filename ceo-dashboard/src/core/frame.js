@@ -75,7 +75,7 @@ function showError(e) {
   APP.main.innerHTML = '';
   if (e && e.signedOut && WEB) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'Your Microsoft sign-in ended. ', $$('a', { href: '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent('/' + location.hash), text: 'Sign in again' }), '.'));
   else if (e && e.signedOut) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'LightningStep signed you out. ', $$('a', { href: '/home', target: '_blank', rel: 'noopener', text: 'Sign in to LightningStep' }), ', then click Refresh here.'));
-  else APP.main.append($$('div', { cls: 'banner', role: 'alert', text: 'Something didn’t load: ' + ((e && e.message) || e) + '. Click Refresh. If it keeps happening, tell Mendy.' }));
+  else APP.main.append($$('div', { cls: 'banner', role: 'alert', text: 'Something didn’t load: ' + ((e && e.message) || e) + '. Press Refresh. If it keeps happening, tell Mendy.' }));
 }
 let ROUTE_N = 0;
 async function route() {

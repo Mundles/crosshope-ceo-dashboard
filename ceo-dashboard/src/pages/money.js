@@ -24,10 +24,12 @@ RENDER.money = async box => {
     tile('Rejected or denied', money0(R('rej').amt + R('den').amt), (R('rej').n + R('den').n) + ' ' + pl(R('rej').n + R('den').n, 'claim needs', 'claims need') + ' work')));
   const strip = $$('div', { style: 'display:flex;height:22px;border-radius:8px;overflow:hidden;margin:4px 0 14px', 'aria-hidden': 'true' }, rows.map(x => $$('span', { style: 'width:' + (total ? 100 * x.amt / total : 0) + '%;background:' + x.s.color })));
   box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Where the money is', style: 'margin-bottom:8px' }), strip,
-    table(rows, [{ h: 'Stage', v: x => x.s.label, w: '30%', render: x => $$('span', {}, $$('i', { style: 'display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:' + x.s.color }), x.s.label) },
+    // 0.5.0: what each stage means sits under its name (a separate column made every row tall on a phone)
+    table(rows, [{ h: 'Stage', v: x => x.s.label, w: '44%', render: x => $$('div', {}, $$('div', { style: 'font-weight:600' }, $$('i', { style: 'display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:' + x.s.color }), x.s.label),
+        $$('div', { style: 'color:var(--text2);font-weight:400;font-size:12.5px;margin-top:2px' }, x.s.means, ' · ', $$('a', { href: lsHref(x.s.link), target: '_blank', rel: 'noopener', text: 'Open in LightningStep' }))) },
       { h: 'Amount', v: x => x.amt, r: true, render: x => money0(x.amt) }, { h: 'Share', v: x => x.amt, r: true, render: x => pct(x.amt, total) }, { h: 'Items', v: x => x.n, r: true },
-      { h: 'Oldest', v: x => x.oldest, r: true, render: x => x.oldest >= 0 ? x.oldest + ' days' : '—' }, { h: 'What it means', v: x => x.s.means, render: x => $$('span', { style: 'color:var(--text2)' }, x.s.means, ' ', $$('a', { href: lsHref(x.s.link), target: '_blank', rel: 'noopener', text: 'Open' })) }],
-      { foot: ['Total', money0(total), total ? '100%' : '', rows.reduce((a, x) => a + x.n, 0), '', ''], noSort: true })));
+      { h: 'Oldest', v: x => x.oldest, r: true, render: x => x.oldest >= 0 ? x.oldest + ' days' : '—' }],
+      { foot: ['Total', money0(total), total ? '100%' : '', rows.reduce((a, x) => a + x.n, 0), ''], noSort: true })));
   box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'How old it is', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Days since the date of service (check date for payments).' }),
     table(rows, [{ h: 'Stage', v: x => x.s.label, w: '26%' }].concat(BUCKETS.map((b, i) => ({ h: b[2], v: x => x.b[i], r: true, render: x => x.b[i] ? money0(x.b[i]) : '·' })), [{ h: 'Total', v: x => x.amt, r: true, render: x => money0(x.amt) }]),
       { foot: ['All stages'].concat(BUCKETS.map((b, i) => money0(rows.reduce((a, x) => a + x.b[i], 0))), [money0(total)]), noSort: true })));
@@ -49,7 +51,7 @@ RENDER.money = async box => {
   const boxes = $$('div', { cls: 'boxes' });
   const paint = id => { boxes.querySelectorAll('.box').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id))); detail.innerHTML = ''; const b = BOX[id]; if (!b) return; detail.append($$('div', { cls: 'hrow' }, $$('h2', { text: b.d + ' (' + b.n + ')' }), b.more || null), b.list()); };
   Object.entries(BOX).forEach(([id, b]) => boxes.append($$('button', { cls: 'box', type: 'button', 'data-id': id, 'aria-pressed': 'false', onclick: () => paint(id) }, status(b.n ? b.kind : 'ok', b.n ? b.word : 'Clear'), $$('div', { cls: 'n', text: fmtN(b.n) }), $$('div', { cls: 'd', text: b.d }))));
-  box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Follow-through', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Click a box to see who it is.' }), boxes, detail));
+  box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Follow-through', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Tap a box to see who it is.' }), boxes, detail));
   if (show && BOX[show]) paint(show);
   box.append(foot('From LightningStep’s Charges, Claims and Payments dashboards, the census and the Attendance page, CrossHope (location 21). Payments have no location in LightningStep, so they cover every location.'));
 };

@@ -752,13 +752,13 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .foot{margin-top:20px;font-size:12px;color:var(--text2)}
 details.more summary{cursor:pointer;font-weight:600;padding:4px 0}
 .board .bhead{display:flex;gap:18px;align-items:center;padding-bottom:12px;margin-bottom:4px;border-bottom:2px solid var(--navy)}.board .bhead h2{font-size:20px}
-.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
+.btwrap{max-width:100%}.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
 table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weight:600}table.t td.chg.bad{color:var(--need);font-weight:600}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2e,.form{grid-template-columns:minmax(0,1fr)}}
 .tabs,.scrim{display:none}
 @media (max-width:760px){
 .top{padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));gap:8px}.brand img{height:28px}.brand .chip{display:none}
-.top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.top .seg button{flex:1 0 auto;padding:8px 10px;font-size:13.5px}
+.top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:2px}.top .seg button{flex:1 1 0;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0}
 .top .upd{font-size:12px}.top .btn.refresh{min-height:40px;padding:8px 10px}.top .btn.refresh .lbl{display:none}
 nav.side{display:none}
 body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
@@ -775,11 +775,12 @@ h1{font-size:22px}.sub{font-size:14px;margin-bottom:14px}
 .plist{columns:1}.hrow{align-items:flex-start}
 .btn{min-height:44px}.btn.small{min-height:38px}.pills button{min-height:38px;font-size:13px}
 input[type=date],input[type=text],select,.form input[type=date],.form input[type=text],.form select{font-size:16px;min-height:44px}
-.tblbox{max-height:65vh}table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
-table.t tbody th,table.t tfoot th{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line)}table.t tfoot th{background:var(--soft)}
+.tblbox{max-height:none}table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
+table.t tbody th,table.t tfoot th{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line);min-width:138px;max-width:58vw}table.t tfoot th{background:var(--soft)}
 table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0 var(--line)}
 .hbar{grid-template-columns:minmax(84px,128px) minmax(0,1fr) 44px;font-size:13.5px}
-.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch}.chartbox>div{min-width:calc(var(--n) * 28px)}
+.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}.chartbox>div{min-width:calc(var(--n) * 46px)}
+.btwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.board table.bt{font-size:12.5px;margin-top:14px}.board table.bt th,.board table.bt td{padding:6px 6px}.board table.t tbody th{position:static;box-shadow:none}.board table.bt thead th:first-child{position:static}.board .bhead h2{font-size:18px}
 .toast{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none}
 .board .bhead{flex-wrap:wrap;gap:10px}.board .bhead img{height:30px;width:auto}
 }
@@ -910,7 +911,7 @@ function showError(e) {
   APP.main.innerHTML = '';
   if (e && e.signedOut && WEB) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'Your Microsoft sign-in ended. ', $$('a', { href: '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent('/' + location.hash), text: 'Sign in again' }), '.'));
   else if (e && e.signedOut) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'LightningStep signed you out. ', $$('a', { href: '/home', target: '_blank', rel: 'noopener', text: 'Sign in to LightningStep' }), ', then click Refresh here.'));
-  else APP.main.append($$('div', { cls: 'banner', role: 'alert', text: 'Something didn’t load: ' + ((e && e.message) || e) + '. Click Refresh. If it keeps happening, tell Mendy.' }));
+  else APP.main.append($$('div', { cls: 'banner', role: 'alert', text: 'Something didn’t load: ' + ((e && e.message) || e) + '. Press Refresh. If it keeps happening, tell Mendy.' }));
 }
 let ROUTE_N = 0;
 async function route() {
@@ -1110,7 +1111,7 @@ function trendCard() {
       { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.rateAtt, m.S.rateBase) },
       { h: 'Charged', v: m => m.S.charged, r: true }, { h: 'Weekdays not marked', v: m => m.S.unmarked.length, r: true, render: m => m.S.unmarked.length ? $$('span', { cls: 'warn', title: m.S.unmarked.join(', '), text: String(m.S.unmarked.length) }) : '0' }], { noSort: true }));
     body.append($$('p', { cls: 'note', text: 'Last full month: ' + fmtN(prev) + ' attended days. This month so far: ' + fmtN(cur) + '. "Showed up" counts only weekdays that have marks, so a closed day doesn’t pull it down.' }));
-  }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Refresh.' : 'The 6-month trend didn’t load: ' + e.message })); } });
+  }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? (WEB ? 'Your Microsoft sign-in ended. Reload the page to sign in again, then press Refresh.' : 'LightningStep signed you out. Sign in, then click Refresh.') : 'The 6-month trend didn’t load: ' + e.message })); } });
   return card;
 }
 RENDER.attendance = async box => {
@@ -1374,7 +1375,7 @@ RENDER.board = async box => {
       $$('tbody', {}, s.rows.map(r => { const [label, a, b, kind, good, noArrow] = r; const dir = noArrow ? '' : boardDir(a, b, kind, good); const ind = /^\s/.test(label);
         return $$('tr', {}, $$('th', { scope: 'row', text: label.trim(), style: ind ? 'padding-left:26px;color:var(--text2)' : '' }), $$('td', { cls: 'r', text: boardVal(a, kind) }), $$('td', { cls: 'r', text: noArrow ? '' : boardVal(b, kind) }),
           $$('td', { cls: 'r chg ' + dir, text: noArrow ? 'As of today' : boardChange(a, b, kind) })); })));
-    sheet.append(t);
+    sheet.append($$('div', { cls: 'btwrap' }, t)); // 0.5.0: scrolls sideways on a narrow phone instead of spilling out
   });
   sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
   box.append(sheet);
@@ -1406,10 +1407,12 @@ RENDER.money = async box => {
     tile('Rejected or denied', money0(R('rej').amt + R('den').amt), (R('rej').n + R('den').n) + ' ' + pl(R('rej').n + R('den').n, 'claim needs', 'claims need') + ' work')));
   const strip = $$('div', { style: 'display:flex;height:22px;border-radius:8px;overflow:hidden;margin:4px 0 14px', 'aria-hidden': 'true' }, rows.map(x => $$('span', { style: 'width:' + (total ? 100 * x.amt / total : 0) + '%;background:' + x.s.color })));
   box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Where the money is', style: 'margin-bottom:8px' }), strip,
-    table(rows, [{ h: 'Stage', v: x => x.s.label, w: '30%', render: x => $$('span', {}, $$('i', { style: 'display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:' + x.s.color }), x.s.label) },
+    // 0.5.0: what each stage means sits under its name (a separate column made every row tall on a phone)
+    table(rows, [{ h: 'Stage', v: x => x.s.label, w: '44%', render: x => $$('div', {}, $$('div', { style: 'font-weight:600' }, $$('i', { style: 'display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:' + x.s.color }), x.s.label),
+        $$('div', { style: 'color:var(--text2);font-weight:400;font-size:12.5px;margin-top:2px' }, x.s.means, ' · ', $$('a', { href: lsHref(x.s.link), target: '_blank', rel: 'noopener', text: 'Open in LightningStep' }))) },
       { h: 'Amount', v: x => x.amt, r: true, render: x => money0(x.amt) }, { h: 'Share', v: x => x.amt, r: true, render: x => pct(x.amt, total) }, { h: 'Items', v: x => x.n, r: true },
-      { h: 'Oldest', v: x => x.oldest, r: true, render: x => x.oldest >= 0 ? x.oldest + ' days' : '—' }, { h: 'What it means', v: x => x.s.means, render: x => $$('span', { style: 'color:var(--text2)' }, x.s.means, ' ', $$('a', { href: lsHref(x.s.link), target: '_blank', rel: 'noopener', text: 'Open' })) }],
-      { foot: ['Total', money0(total), total ? '100%' : '', rows.reduce((a, x) => a + x.n, 0), '', ''], noSort: true })));
+      { h: 'Oldest', v: x => x.oldest, r: true, render: x => x.oldest >= 0 ? x.oldest + ' days' : '—' }],
+      { foot: ['Total', money0(total), total ? '100%' : '', rows.reduce((a, x) => a + x.n, 0), ''], noSort: true })));
   box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'How old it is', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Days since the date of service (check date for payments).' }),
     table(rows, [{ h: 'Stage', v: x => x.s.label, w: '26%' }].concat(BUCKETS.map((b, i) => ({ h: b[2], v: x => x.b[i], r: true, render: x => x.b[i] ? money0(x.b[i]) : '·' })), [{ h: 'Total', v: x => x.amt, r: true, render: x => money0(x.amt) }]),
       { foot: ['All stages'].concat(BUCKETS.map((b, i) => money0(rows.reduce((a, x) => a + x.b[i], 0))), [money0(total)]), noSort: true })));
@@ -1431,7 +1434,7 @@ RENDER.money = async box => {
   const boxes = $$('div', { cls: 'boxes' });
   const paint = id => { boxes.querySelectorAll('.box').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id))); detail.innerHTML = ''; const b = BOX[id]; if (!b) return; detail.append($$('div', { cls: 'hrow' }, $$('h2', { text: b.d + ' (' + b.n + ')' }), b.more || null), b.list()); };
   Object.entries(BOX).forEach(([id, b]) => boxes.append($$('button', { cls: 'box', type: 'button', 'data-id': id, 'aria-pressed': 'false', onclick: () => paint(id) }, status(b.n ? b.kind : 'ok', b.n ? b.word : 'Clear'), $$('div', { cls: 'n', text: fmtN(b.n) }), $$('div', { cls: 'd', text: b.d }))));
-  box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Follow-through', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Click a box to see who it is.' }), boxes, detail));
+  box.append($$('section', { cls: 'card mt' }, $$('h2', { text: 'Follow-through', style: 'margin-bottom:4px' }), $$('p', { cls: 'note', style: 'margin:0 0 12px', text: 'Tap a box to see who it is.' }), boxes, detail));
   if (show && BOX[show]) paint(show);
   box.append(foot('From LightningStep’s Charges, Claims and Payments dashboards, the census and the Attendance page, CrossHope (location 21). Payments have no location in LightningStep, so they cover every location.'));
 };
@@ -1451,7 +1454,7 @@ RENDER.report = async box => {
   const savedId = APP.params.get('saved'); const saved = savedId ? savedReports().find(s => s.id === savedId) : null;
   const st = Object.assign({ quick: 'month', programs: ['PHP', 'IOP'], by: 'payer' }, saved || {});
   if (st.quick) Object.assign(st, quickRange(st.quick));
-  box.append($$('h1', { text: saved ? saved.name : 'Build a report' }), $$('p', { cls: 'sub', text: 'Pick the dates and how to split it. The numbers come straight from LightningStep on your sign-in.' }));
+  box.append($$('h1', { text: saved ? saved.name : 'Build a report' }), $$('p', { cls: 'sub', text: 'Pick the dates and how to split it. The numbers come straight from LightningStep' + (WEB ? '.' : ' on your sign-in.') }));
   const fromI = $$('input', { type: 'date', value: st.from, max: isoD(today0()) }), toI = $$('input', { type: 'date', value: st.to, max: isoD(today0()) });
   const quick = $$('div', { cls: 'pills' }); const paintQuick = () => quick.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === st.quick)));
   QUICK.forEach(([k, l]) => quick.append($$('button', { type: 'button', 'data-k': k, text: l, onclick: () => { st.quick = k; const r = quickRange(k); fromI.value = r.from; toI.value = r.to; paintQuick(); run(); } })));
@@ -1497,7 +1500,7 @@ RENDER.report = async box => {
         $$('button', { cls: 'btn small soft', type: 'button', text: 'Save this report', onclick: () => { saveRow.style.display = 'flex'; name.focus(); } }), delBtn)), saveRow);
       out.append(table(R.rows, cols, { foot: ['Total', T.att, T.ppl, T.cen, totRate, T.chg, T.gap], empty: 'Nothing in these dates.', maxH: '560px' }));
       out.append($$('p', { cls: 'note', text: 'People are counted once in the total even when they show in more than one row. "Showed up" is attended days out of census days on weekdays that have marks.' + (o.by === 'person' ? ' This list has patient names: keep the file inside CrossHope.' : ' The files hold counts only, no patient names.') }));
-    } catch (e) { out.innerHTML = ''; out.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Show the report.' : 'The report didn’t load: ' + e.message })); }
+    } catch (e) { out.innerHTML = ''; out.append($$('div', { cls: 'banner', text: e.signedOut ? (WEB ? 'Your Microsoft sign-in ended. Reload the page to sign in again, then press Show the report.' : 'LightningStep signed you out. Sign in, then click Show the report.') : 'The report didn’t load: ' + e.message })); }
     runBtn.disabled = false; stamp();
   }
   await run();

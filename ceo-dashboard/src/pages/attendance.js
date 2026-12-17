@@ -32,7 +32,7 @@ function trendCard() {
       { h: 'Showed up', v: m => m.S.rate || 0, r: true, render: m => m.S.rate == null ? '—' : pct(m.S.rateAtt, m.S.rateBase) },
       { h: 'Charged', v: m => m.S.charged, r: true }, { h: 'Weekdays not marked', v: m => m.S.unmarked.length, r: true, render: m => m.S.unmarked.length ? $$('span', { cls: 'warn', title: m.S.unmarked.join(', '), text: String(m.S.unmarked.length) }) : '0' }], { noSort: true }));
     body.append($$('p', { cls: 'note', text: 'Last full month: ' + fmtN(prev) + ' attended days. This month so far: ' + fmtN(cur) + '. "Showed up" counts only weekdays that have marks, so a closed day doesn’t pull it down.' }));
-  }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Refresh.' : 'The 6-month trend didn’t load: ' + e.message })); } });
+  }).catch(e => { if (myRoute === ROUTE_N) { body.innerHTML = ''; body.append($$('div', { cls: 'banner', text: e.signedOut ? (WEB ? 'Your Microsoft sign-in ended. Reload the page to sign in again, then press Refresh.' : 'LightningStep signed you out. Sign in, then click Refresh.') : 'The 6-month trend didn’t load: ' + e.message })); } });
   return card;
 }
 RENDER.attendance = async box => {

@@ -123,13 +123,13 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .foot{margin-top:20px;font-size:12px;color:var(--text2)}
 details.more summary{cursor:pointer;font-weight:600;padding:4px 0}
 .board .bhead{display:flex;gap:18px;align-items:center;padding-bottom:12px;margin-bottom:4px;border-bottom:2px solid var(--navy)}.board .bhead h2{font-size:20px}
-.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
+.btwrap{max-width:100%}.board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
 table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weight:600}table.t td.chg.bad{color:var(--need);font-weight:600}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2e,.form{grid-template-columns:minmax(0,1fr)}}
 .tabs,.scrim{display:none}
 @media (max-width:760px){
 .top{padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));gap:8px}.brand img{height:28px}.brand .chip{display:none}
-.top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.top .seg button{flex:1 0 auto;padding:8px 10px;font-size:13.5px}
+.top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:2px}.top .seg button{flex:1 1 0;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0}
 .top .upd{font-size:12px}.top .btn.refresh{min-height:40px;padding:8px 10px}.top .btn.refresh .lbl{display:none}
 nav.side{display:none}
 body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
@@ -146,11 +146,12 @@ h1{font-size:22px}.sub{font-size:14px;margin-bottom:14px}
 .plist{columns:1}.hrow{align-items:flex-start}
 .btn{min-height:44px}.btn.small{min-height:38px}.pills button{min-height:38px;font-size:13px}
 input[type=date],input[type=text],select,.form input[type=date],.form input[type=text],.form select{font-size:16px;min-height:44px}
-.tblbox{max-height:65vh}table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
-table.t tbody th,table.t tfoot th{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line)}table.t tfoot th{background:var(--soft)}
+.tblbox{max-height:none}table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
+table.t tbody th,table.t tfoot th{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line);min-width:138px;max-width:58vw}table.t tfoot th{background:var(--soft)}
 table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0 var(--line)}
 .hbar{grid-template-columns:minmax(84px,128px) minmax(0,1fr) 44px;font-size:13.5px}
-.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch}.chartbox>div{min-width:calc(var(--n) * 28px)}
+.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}.chartbox>div{min-width:calc(var(--n) * 46px)}
+.btwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.board table.bt{font-size:12.5px;margin-top:14px}.board table.bt th,.board table.bt td{padding:6px 6px}.board table.t tbody th{position:static;box-shadow:none}.board table.bt thead th:first-child{position:static}.board .bhead h2{font-size:18px}
 .toast{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none}
 .board .bhead{flex-wrap:wrap;gap:10px}.board .bhead img{height:30px;width:auto}
 }

@@ -14,7 +14,7 @@ RENDER.report = async box => {
   const savedId = APP.params.get('saved'); const saved = savedId ? savedReports().find(s => s.id === savedId) : null;
   const st = Object.assign({ quick: 'month', programs: ['PHP', 'IOP'], by: 'payer' }, saved || {});
   if (st.quick) Object.assign(st, quickRange(st.quick));
-  box.append($$('h1', { text: saved ? saved.name : 'Build a report' }), $$('p', { cls: 'sub', text: 'Pick the dates and how to split it. The numbers come straight from LightningStep on your sign-in.' }));
+  box.append($$('h1', { text: saved ? saved.name : 'Build a report' }), $$('p', { cls: 'sub', text: 'Pick the dates and how to split it. The numbers come straight from LightningStep' + (WEB ? '.' : ' on your sign-in.') }));
   const fromI = $$('input', { type: 'date', value: st.from, max: isoD(today0()) }), toI = $$('input', { type: 'date', value: st.to, max: isoD(today0()) });
   const quick = $$('div', { cls: 'pills' }); const paintQuick = () => quick.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === st.quick)));
   QUICK.forEach(([k, l]) => quick.append($$('button', { type: 'button', 'data-k': k, text: l, onclick: () => { st.quick = k; const r = quickRange(k); fromI.value = r.from; toI.value = r.to; paintQuick(); run(); } })));
@@ -60,7 +60,7 @@ RENDER.report = async box => {
         $$('button', { cls: 'btn small soft', type: 'button', text: 'Save this report', onclick: () => { saveRow.style.display = 'flex'; name.focus(); } }), delBtn)), saveRow);
       out.append(table(R.rows, cols, { foot: ['Total', T.att, T.ppl, T.cen, totRate, T.chg, T.gap], empty: 'Nothing in these dates.', maxH: '560px' }));
       out.append($$('p', { cls: 'note', text: 'People are counted once in the total even when they show in more than one row. "Showed up" is attended days out of census days on weekdays that have marks.' + (o.by === 'person' ? ' This list has patient names: keep the file inside CrossHope.' : ' The files hold counts only, no patient names.') }));
-    } catch (e) { out.innerHTML = ''; out.append($$('div', { cls: 'banner', text: e.signedOut ? 'LightningStep signed you out. Sign in, then click Show the report.' : 'The report didn’t load: ' + e.message })); }
+    } catch (e) { out.innerHTML = ''; out.append($$('div', { cls: 'banner', text: e.signedOut ? (WEB ? 'Your Microsoft sign-in ended. Reload the page to sign in again, then press Show the report.' : 'LightningStep signed you out. Sign in, then click Show the report.') : 'The report didn’t load: ' + e.message })); }
     runBtn.disabled = false; stamp();
   }
   await run();
