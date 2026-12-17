@@ -955,7 +955,10 @@ function exportButtons(fname, title, sheet, asRows) {
     $$('button', { cls: 'btn small', type: 'button', text: 'Print', onclick: () => window.print() }));
 }
 const r1 = n => Math.round(n * 10) / 10;
-function groupNote(by) {
+function groupNote(by, rows) {
+  const none = by === 'referral' && rows ? rows.find(r => r.key === 'Not recorded') : null;
+  const tot = rows ? rows.reduce((s, r) => s + (r.days != null ? r.days : r.people), 0) : 0;
+  if (none && tot && (none.days != null ? none.days : none.people) / tot > 0.5) return 'Referral source is from each person’s latest admission; ' + Math.round(100 * (none.days != null ? none.days : none.people) / tot) + '% have none recorded in LightningStep. ';
   if (by === 'ptype') return 'Payer type is grouped from the payer’s name: Medicaid PASSE is CareSource and Arkansas Total Care. ';
   if (by === 'referral') return 'Referral source is from each person’s latest admission. ';
   if (by === 'counselor') return 'Counselor is the primary counselor on the census. ';
@@ -987,7 +990,7 @@ RENDER.census = async box => {
     box.append($$('div', { cls: 'grid2' },
       $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'By ' + g.label.toLowerCase() }), exportButtons('CrossHope census today by ' + g.label.toLowerCase() + ' ' + todayIso, title, 'Census', asRows)),
         table(S.rows, cols, { foot: ['Total', fmtN(S.people), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these programs.', maxH: '560px' }),
-        $$('p', { cls: 'note', text: groupNote(st.by) + 'People are counted once in the total. The files hold counts only, no patient names.' })),
+        $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'People are counted once in the total. The files hold counts only, no patient names.' })),
       $$('section', { cls: 'card' }, $$('h2', { text: 'Share of today’s census' }), hbars(S.rows.slice(0, 12).map(r => [r.label, r.people])))));
     box.append(foot('Census from LightningStep’s census list.'));
     return;
@@ -1035,7 +1038,7 @@ RENDER.census = async box => {
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: 'Census by ' + g.label.toLowerCase() }), exportButtons(fname, title, 'Census', asRows)),
       table(S.rows, cols, { foot: ['Total', fmtN(S.people), fmtN(S.days), dec1(S.adc), '100%'].concat(st.by !== 'program' ? [''] : []), empty: 'Nobody on the census in these dates and programs.', maxH: '560px' }),
-      $$('p', { cls: 'note', text: groupNote(st.by) + 'Average daily census is census days divided by calendar days' + (ra ? ' in that ' + st.by : '') + '. People are counted once in the total even when they show in more than one row. The files hold counts only, no patient names.' })),
+      $$('p', { cls: 'note', text: groupNote(st.by, S.rows) + 'Average daily census is census days divided by calendar days' + (ra ? ' in that ' + st.by : '') + '. People are counted once in the total even when they show in more than one row. The files hold counts only, no patient names.' })),
     $$('section', { cls: 'card' }, $$('h2', { text: ra ? 'Average daily census by ' + st.by : 'Census days by ' + g.label.toLowerCase() }), chart)));
 
   // length of stay
