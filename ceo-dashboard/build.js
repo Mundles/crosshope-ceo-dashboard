@@ -57,11 +57,26 @@ if (missing.length) { console.error('These parts are not in PARTS: ' + missing.j
 const hv = (built.match(/@version\s+(\S+)/) || [])[1], cv = (built.match(/const VERSION = '([^']+)'/) || [])[1];
 if (hv !== cv) { console.error('@version ' + hv + ' and VERSION ' + cv + ' differ'); process.exit(1); }
 
+// 0.5.0: the same parts also make the web-app copy (web/ceo-dashboard.web.js) for the CEO web app on Azure.
+// Only two things differ: WEB is true, and the Tampermonkey header block is left out. The web app's server
+// (connector repo, ceo-web/) copies this file in with scripts/vendor-ceo-web.mjs.
+const webOut = path.join(here, '..', 'web', 'ceo-dashboard.web.js');
+if (built.split('/*@@WEB@@*/false').length !== 2) { console.error('The WEB switch must appear once, in core/header.js'); process.exit(1); }
+const ub = built.indexOf('// ==UserScript=='), ue = built.indexOf('// ==/UserScript==');
+if (ub !== 0 || ue < 0) { console.error('core/header.js must start with the Tampermonkey header block'); process.exit(1); }
+const web = '// CrossHope CEO Dashboard ' + hv + ', web-app build. Made by ceo-dashboard/build.js from the same parts as\n' +
+  '// ceo-dashboard.user.js. Do not edit; edit ceo-dashboard/src and rebuild.\n' +
+  built.slice(ue + '// ==/UserScript=='.length).replace(/^\s*\n/, '').replace('/*@@WEB@@*/false', '/*@@WEB@@*/true');
+
 if (process.argv.includes('--check')) {
   const cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
   if (cur !== built) { console.error('ceo-dashboard.user.js is not the same as the parts. Run: node ceo-dashboard/build.js'); process.exit(1); }
-  console.log('OK: ceo-dashboard.user.js matches the parts (version ' + hv + ')');
+  const curW = fs.existsSync(webOut) ? fs.readFileSync(webOut, 'utf8') : '';
+  if (curW !== web) { console.error('web/ceo-dashboard.web.js is not the same as the parts. Run: node ceo-dashboard/build.js'); process.exit(1); }
+  console.log('OK: ceo-dashboard.user.js and web/ceo-dashboard.web.js match the parts (version ' + hv + ')');
 } else {
   fs.writeFileSync(out, built);
-  console.log('Wrote ceo-dashboard.user.js, version ' + hv + ', ' + built.length + ' bytes');
+  fs.mkdirSync(path.dirname(webOut), { recursive: true });
+  fs.writeFileSync(webOut, web);
+  console.log('Wrote ceo-dashboard.user.js and web/ceo-dashboard.web.js, version ' + hv + ', ' + built.length + ' bytes');
 }

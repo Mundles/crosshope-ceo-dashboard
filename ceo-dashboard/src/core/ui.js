@@ -17,6 +17,7 @@ const ICON = {
   board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M7 12l3-3 2 2 4-4"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
 // CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), on white, shrunk to 355x80 WebP (sharp at 40 px tall).
@@ -125,8 +126,35 @@ details.more summary{cursor:pointer;font-weight:600;padding:4px 0}
 .board table.bt{margin-top:16px}.board table.bt thead th{position:static;font-size:12.5px;color:var(--navy)}
 table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weight:600}table.t td.chg.bad{color:var(--need);font-weight:600}
 @media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid2e,.form{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:760px){nav.side{max-width:none;flex:1 1 100%;flex-direction:row;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff}nav.side a{white-space:nowrap}nav.side .div,nav.side .lbl,nav.side .saved,nav.side .note{display:none}main{padding:18px 14px 40px}.tiles,.lists,.boxes{grid-template-columns:minmax(0,1fr)}.plist{columns:1}.top{padding:8px 12px}}
-@media print{body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
+.tabs,.scrim{display:none}
+@media (max-width:760px){
+.top{padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));gap:8px}.brand img{height:28px}.brand .chip{display:none}
+.top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}.top .seg button{flex:1 0 auto;padding:8px 10px;font-size:13.5px}
+.top .upd{font-size:12px}.top .btn.refresh{min-height:40px;padding:8px 10px}.top .btn.refresh .lbl{display:none}
+nav.side{display:none}
+body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
+body.sheet nav.side a{min-height:48px}
+body.sheet .scrim{display:block;position:fixed;inset:0;background:rgba(17,24,39,.35);z-index:35}
+.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabs a,.tabs button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:0;border-radius:10px;background:none;color:#4B5563;font-size:11.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.tabs [aria-current="page"]{color:var(--blue);background:var(--blueBg)}
+main{padding:16px 12px calc(92px + env(safe-area-inset-bottom))}
+h1{font-size:22px}.sub{font-size:14px;margin-bottom:14px}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:12px;border-radius:12px}.tile .n{font-size:25px}.tile .l{font-size:12.5px}.cmp{font-size:12px}
+.card{padding:14px;border-radius:12px}.grid2,.grid2e,.lists,.form{grid-template-columns:minmax(0,1fr)}
+.boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.box{padding:12px}.box .n{font-size:22px}.box .d{font-size:13px}
+.plist{columns:1}.hrow{align-items:flex-start}
+.btn{min-height:44px}.btn.small{min-height:38px}.pills button{min-height:38px;font-size:13px}
+input[type=date],input[type=text],select,.form input[type=date],.form input[type=text],.form select{font-size:16px;min-height:44px}
+.tblbox{max-height:65vh}table.t{font-size:13.5px}table.t th,table.t td{padding:8px 10px}
+table.t tbody th,table.t tfoot th{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line)}table.t tfoot th{background:var(--soft)}
+table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0 var(--line)}
+.hbar{grid-template-columns:minmax(84px,128px) minmax(0,1fr) 44px;font-size:13.5px}
+.chartbox{overflow-x:auto;-webkit-overflow-scrolling:touch}.chartbox>div{min-width:calc(var(--n) * 28px)}
+.toast{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none}
+.board .bhead{flex-wrap:wrap;gap:10px}.board .bhead img{height:30px;width:auto}
+}
+@media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
 function toast(t, ms) { const el = $$('div', { cls: 'toast', role: 'status', text: t }); document.body.append(el); setTimeout(() => el.remove(), ms || 2800); }
@@ -148,7 +176,7 @@ function fillCompare(box, label, work) {
 }
 const status = (kind, word) => $$('span', { cls: 'st ' + kind, text: word });
 const loadingBox = t => $$('div', { cls: 'loading', text: t || 'Loading from LightningStep…' });
-const lsLink = (label, path, cls) => $$('a', { cls: cls || 'btn small', href: path, target: '_blank', rel: 'noopener' }, label, svgIcon(ICON.ext, 14));
+const lsLink = (label, path, cls) => $$('a', { cls: cls || 'btn small', href: lsHref(path), target: '_blank', rel: 'noopener' }, label, svgIcon(ICON.ext, 14));
 function hbars(pairs, max) { max = max || Math.max(1, ...pairs.map(p => p[1])); return $$('div', { cls: 'hbars', role: 'list' }, pairs.map(([k, v, color]) => $$('div', { cls: 'hbar', role: 'listitem' }, $$('span', { text: k, title: k, style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }), $$('span', { cls: 'tr' }, $$('span', { cls: 'fl', style: 'display:block;width:' + Math.max(1, Math.round(100 * v / max)) + '%' + (color ? ';background:' + color : '') })), $$('span', { cls: 'v', text: fmtN(v) })))); }
 // Simple table: cols [{h, v:row=>value, r:true (right), render:row=>Node, w:'30%'}]; sortable by clicking a header
 function table(rows, cols, opt) {
@@ -174,5 +202,5 @@ function columnChart(items, opt) {
   const chart = $$('div', { cls: 'chart' + (opt.wide ? ' wide' : ''), role: 'img', 'aria-label': opt.label || 'Chart' },
     items.map(i => $$('div', { cls: 'col', title: i.title || null }, $$('div', { cls: 'cap' + (i.warn ? ' warn' : ''), text: i.top }), i.closed ? $$('div', { cls: 'bars' }, $$('div', { cls: 'shut', text: 'Closed' })) : $$('div', { cls: 'bars' }, i.c != null ? $$('div', { cls: 'bar', style: 'background:var(--grey);height:' + h(i.c) }) : null, $$('div', { cls: 'bar', style: 'background:' + (i.color || 'var(--blue)') + ';height:' + h(i.a) })))));
   const labs = $$('div', { cls: 'xlab', 'aria-hidden': 'true' }, items.map(i => $$('div', {}, i.x1, $$('br'), i.x2 || '')));
-  return $$('div', {}, chart, labs);
+  return $$('div', { cls: 'chartbox' }, $$('div', { style: '--n:' + items.length }, chart, labs));
 }

@@ -1,6 +1,7 @@
 
 // ---------- reading LightningStep (read only) ----------
-// Every read uses the signed-in person's own LightningStep login, like their own clicks would.
+// Inside LightningStep (Tampermonkey), every read uses the signed-in person's own LightningStep login, like their own
+// clicks would. In the web app, the same reads go through the app's server (see webFetch below).
 // The only POSTs allowed are LightningStep's own list reads below; nothing here can save, change or delete.
 const READ_POSTS = ['/home/census', '/attendance/enrolleddatatable', '/attendance/attendeddatatable', '/dbkeymetrics/censusbydaterange', '/dbadmission/findAdmissions', '/dbadmission/findDischarges'];
 const XH = { 'X-Requested-With': 'XMLHttpRequest' };
@@ -9,8 +10,19 @@ class SignedOut extends Error { constructor() { super('LightningStep signed you 
 const SESSION = { csrf: null, user: '', at: 0 };
 const looksSignedOut = (r, t) => /\/auth\/login|\/login\b/.test(r.url || '') || /name="password"/.test(t || '');
 
+// Web app (WEB): every read goes to the app's own server, which checks the Microsoft sign-in and passes only these
+// same list reads on to LightningStep. 401 = the Microsoft sign-in ended; the server keeps its own LightningStep sign-in.
+const API = '/api/ls';
+async function webFetch(u, init) {
+  const r = await fetch(u, Object.assign({ credentials: 'same-origin', cache: 'no-store', redirect: 'manual' }, init));
+  if (r.status === 401 || r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400)) throw new SignedOut(); // sent to Microsoft sign-in
+  if (!r.ok) { let m = r.status + ' on ' + u.replace(API, '').split('?')[0]; try { const j = await r.clone().json(); if (j && j.problem) m = j.problem; } catch (e) { /* not JSON */ } throw new Error(m); }
+  return r;
+}
+const webJson = async r => { const t = await r.text(); if (!/^\s*[\{\[]/.test(t)) throw new Error('The dashboard server didn’t send data'); return JSON.parse(t); };
 async function boot(force) {
   if (SESSION.csrf && !force && Date.now() - SESSION.at < 20 * 60e3) return SESSION;
+  if (WEB) { const j = await webJson(await webFetch('/api/me', { headers: JH })); SESSION.csrf = 'web'; SESSION.user = j.name || ''; SESSION.at = Date.now(); return SESSION; }
   const r = await fetch('/home', { credentials: 'include', headers: XH }); const h = await r.text();
   if (looksSignedOut(r, h)) throw new SignedOut();
   SESSION.csrf = (h.match(/name="csrf-token" content="([^"]+)"/) || [])[1] || null;
@@ -18,10 +30,11 @@ async function boot(force) {
   SESSION.at = Date.now();
   return SESSION;
 }
-async function getText(u) { const r = await fetch(u, { credentials: 'include', headers: XH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); return t; }
-async function getJ(u) { const r = await fetch(u, { credentials: 'include', headers: JH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); if (!/^\s*[\{\[]/.test(t)) throw new SignedOut(); return JSON.parse(t); }
+async function getText(u) { if (WEB) return (await webFetch(API + u, { headers: XH })).text(); const r = await fetch(u, { credentials: 'include', headers: XH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); return t; }
+async function getJ(u) { if (WEB) return webJson(await webFetch(API + u, { headers: JH })); const r = await fetch(u, { credentials: 'include', headers: JH }); const t = await r.text(); if (looksSignedOut(r, t)) throw new SignedOut(); if (!r.ok) throw new Error(r.status + ' on ' + u.split('?')[0]); if (!/^\s*[\{\[]/.test(t)) throw new SignedOut(); return JSON.parse(t); }
 async function postJ(u, o) {
   if (!READ_POSTS.includes(u)) throw new Error('Not a read: ' + u);
+  if (WEB) return webJson(await webFetch(API + u, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, JH), body: JSON.stringify(o) }));
   await boot();
   const body = new URLSearchParams(Object.assign({ _token: SESSION.csrf }, o)).toString();
   let r = await fetch(u, { method: 'POST', credentials: 'include', headers: Object.assign({ 'X-CSRF-TOKEN': SESSION.csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, JH), body });
