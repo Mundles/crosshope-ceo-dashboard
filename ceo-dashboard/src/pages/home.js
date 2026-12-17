@@ -50,10 +50,10 @@ RENDER.home = async box => {
   const S = D.S; const c = censusSplit(now); const F = followThrough(now, day, S);
   box.append($$('h1', { text: greeting() }), $$('p', { cls: 'sub', text: longDate(today0()) + ' · CrossHope clinic, PHP and IOP · ' + P.line + (S.todayOpen && P.key !== 'yesterday' && P.key !== 'last' ? ' (today not marked yet)' : '') }));
   box.append($$('div', { cls: 'tiles' },
-    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : ''), true, cmpSlot('att')),
-    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, cmpSlot('rate')),
-    tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge'),
-    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes', false, cmpSlot('cen'))));
+    tile('Attended days', fmtN(S.attended), S.people + ' ' + pl(S.people, 'person', 'people') + (S.byProgram.length ? ' · ' + progLine(S) : ''), true, [cmpSlot('att'), mkSlot('att')]),
+    tile('Showed up', S.rate == null ? '—' : pct(S.rateAtt, S.rateBase), S.rate == null ? (S.attended ? 'Counted once today is over' : 'Nothing marked yet') : fmtN(S.rateAtt) + ' of ' + fmtN(S.rateBase) + ' weekday census days, finished days only', false, [cmpSlot('rate'), lsOnly()]),
+    tile('No charge yet', fmtN(S.noCharge), 'Attended days with no charge', false, lsOnly()),
+    tile('On the clinic census today', fmtN(c.clinic), 'Plus ' + fmtN(c.gaba) + ' at the Gaba/Springs nursing homes', false, [cmpSlot('cen'), lsOnly()])));
   // chart + needs your eye
   const eye = $$('div', { cls: 'eye' }); const item = (kind, word, text, href) => eye.append($$('a', { href }, status(kind, word), $$('span', { text })));
   const holToday = holidayName(todayIso);
@@ -64,7 +64,8 @@ RENDER.home = async box => {
   if (F.authEnd.length) item('need', 'Needs action', F.authEnd.length + ' PHP or IOP ' + pl(F.authEnd.length, 'authorization has', 'authorizations have') + ' ended or ' + pl(F.authEnd.length, 'ends', 'end') + ' within 7 days.', hashFor('money', { show: 'authEnd' }));
   if (F.noPayer.length) item('watch', 'Watch', F.noPayer.length + ' ' + pl(F.noPayer.length, 'person', 'people') + ' on today’s clinic census ' + pl(F.noPayer.length, 'has', 'have') + ' no payer set.', hashFor('money', { show: 'noPayer' }));
   if (F.authNone.length) item('watch', 'Watch', F.authNone.length + ' PHP or IOP ' + pl(F.authNone.length, 'patient has', 'patients have') + ' no authorization date on file.', hashFor('money', { show: 'authNone' }));
-  if (!eye.children.length) eye.append($$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' })));
+  const clear = $$('div', { cls: 'it' }, status('ok', 'All clear'), $$('span', { text: 'Nothing needs your eye right now.' }));
+  if (!eye.children.length) eye.append(clear);
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: (weekdaysBetween(D.M.from, D.M.to).length > 13 ? 'Top number: attended. Point at a day to see the census too.' : 'Top number: attended / on the census.') + ' Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' Closed: ' + closedLine(D.SM.closed) + '.' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
@@ -85,6 +86,11 @@ RENDER.home = async box => {
       $$('a', { cls: 'btn', href: hashFor('report') }, 'Build a report')))));
   box.append(foot('From LightningStep, CrossHope (location 21), PHP and IOP. Attended days are days marked present (the same rows as LightningStep’s report "Attended Days", report 14). Census days are days admitted. Test patients are left out. Up and down lines compare with the same stretch before; "No charge yet" has none, because older days have had longer to be charged.'));
   attCompare(box, P, () => clinicCompare(c.clinic, null));
+  fillMalky(box, P, D, K => { // 0.6.0: what Malky's sheet doesn't agree with yet
+    if (!K) return; const add = (n, text) => { if (!n) return; clear.remove(); item('watch', 'Watch', text, hashFor('attendance', { p: APP.period })); };
+    add(K.n.missing, fmtN(K.n.missing) + ' attended ' + pl(K.n.missing, 'day isn’t', 'days aren’t') + ' on Malky’s sheet yet (her sheet is entered through ' + shortDate(fromIso(K.through)) + ').');
+    add(K.n.extra, fmtN(K.n.extra) + ' PHP or IOP ' + pl(K.n.extra, 'line', 'lines') + ' on Malky’s sheet ' + pl(K.n.extra, 'isn’t', 'aren’t') + ' marked attended in LightningStep.');
+  });
 };
 // 0.4.0 (Abigail: "compared with last month"): the lines under the attendance tiles. A stretch that reaches today
 // compares finished days only (through yesterday), so a morning with nothing marked yet doesn't show as a drop.

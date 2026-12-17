@@ -41,5 +41,14 @@ RENDER.board = async box => {
   });
   sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
   box.append(sheet);
-  box.append(foot('From LightningStep: census by date range, the Attended Days report (14), and the admissions and discharges lists.'));
+  if (WEB) { // 0.6.0: one line on how the month's attended days agree with Malky's sheet
+    const mkNote = $$('p', { cls: 'note', text: 'Checking the attended days against Malky’s sheet…' }); sheet.append(mkNote); const myRoute = ROUTE_N;
+    malkyRows(isoD(monthStart(fromIso(W.cur.from))), [isoD(monthEnd(fromIso(W.cur.to))), todayIso].sort()[0]).then(M => {
+      if (myRoute !== ROUTE_N) return;
+      if (!M || M.problem) { mkNote.remove(); return; }
+      const K = malkyCheck(att, cenPI, M, W.cur.from, W.cur.to); const checked = K.n.attended - K.n.later;
+      mkNote.textContent = checked ? 'Checked against Malky’s master billing sheet: ' + fmtN(K.n.verified) + ' of ' + fmtN(checked) + ' attended days verified (her sheet is entered through ' + shortDate(fromIso(K.through)) + ')' + (K.n.missing ? '; ' + fmtN(K.n.missing) + ' not on her sheet yet' : '') + (K.n.extra ? '; ' + fmtN(K.n.extra) + ' of her lines not marked attended in LightningStep' : '') + '.' : 'Malky’s sheet has no days entered for this month yet.';
+    }).catch(() => mkNote.remove());
+  }
+  box.append(foot('From LightningStep: census by date range, the Attended Days report (14), and the admissions and discharges lists.' + (WEB ? ' The last line checks attended days against Malky’s master billing sheet, read only.' : '')));
 };

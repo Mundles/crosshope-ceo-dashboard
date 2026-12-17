@@ -135,6 +135,20 @@ function discharges(from, to) {
     .map(r => ({ date: toIso(r.datedischarge), admitted: toIso(r.dateadmission), name: stripTags(r.clientlink), client: (String(r.clientlink || '').match(/client\/index\/(\d+)/) || [])[1] || '', program: stripTags(r.program), type: stripTags(r.dctype) }))
     .filter(r => !isTestName(r.name)));
 }
+// Malky's master billing sheet (0.6.0, web app only): her PHP and IOP lines from the app's server, read only, with the
+// signed-in person's own Microsoft permission. A problem (sign in again, not shared with you, a newer copy you can't
+// open) comes back as { problem, signIn, notShared, newerCopy } so the page can say what to do; it never stops the page.
+function malkyRows(from, to) {
+  if (!WEB) return Promise.resolve(null);
+  return cached('malky:' + from + ':' + to, async () => {
+    const r = await fetch('/api/malky?from=' + from + '&to=' + to, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', headers: JH });
+    if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400) || /text\/html/i.test(r.headers.get('content-type') || '')) throw new SignedOut();
+    let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) return Object.assign({ problem: (j && j.problem) || 'Couldn’t read Malky’s sheet (' + r.status + ').' }, j || {});
+    if (!j || !Array.isArray(j.rows)) return { problem: 'The dashboard server didn’t send Malky’s sheet.' };
+    return j;
+  });
+}
 // Billing lists (the same lists the Claims, Charges and Payments dashboards show)
 const DT = '?draw=1&start=0&length=5000';
 const MONEY_FEEDS = { cq: '/financialdashboard/claimsqueue/datatables', chg: '/financialdashboard/chargesqueue/datatables', dra: '/claimsdashboard/drafted/datatables', rej: '/claimsdashboard/rejected/datatables', den: '/claimsdashboard/denials/datatables', inp: '/claimsdashboard/inprocess/datatables', era: '/insurancepayment/unallocatedinsurance/datatables' };

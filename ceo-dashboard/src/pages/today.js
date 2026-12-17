@@ -8,7 +8,7 @@ RENDER.today = async box => {
   const isToday = pick === todayIso; const dt = fromIso(pick);
   const di = $$('input', { type: 'date', value: pick, max: todayIso, 'aria-label': 'Day', style: 'font-size:14px;padding:8px;border:1px solid var(--line2);border-radius:8px;min-height:40px' });
   di.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(di.value)) go('today', { d: di.value }); });
-  box.append($$('div', { cls: 'hrow' }, $$('div', {}, $$('h1', { text: isToday ? 'Today’s check-in' : 'Check-in for ' + longDate(dt) }), $$('p', { cls: 'sub', style: 'margin-bottom:0', text: longDate(dt) + ' · PHP and IOP at CrossHope' + (isToday ? ' · refreshes every 5 minutes' : '') })),
+  box.append($$('div', { cls: 'hrow' }, $$('div', {}, $$('h1', {}, isToday ? 'Today’s check-in' : 'Check-in for ' + longDate(dt), lsOnlyChip()), $$('p', { cls: 'sub', style: 'margin-bottom:0', text: longDate(dt) + ' · PHP and IOP at CrossHope' + (isToday ? ' · refreshes every 5 minutes' : '') })),
     $$('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, $$('label', { style: 'font-size:13px;color:var(--text2);display:flex;gap:8px;align-items:center' }, 'Day', di), isToday ? null : $$('a', { cls: 'btn', href: hashFor('today') }, 'Back to today'), lsLink('Open Attendance in LightningStep', '/attendance', 'btn'))));
   box.append($$('div', { cls: 'mt' }));
   const hol = holidayName(pick);

@@ -69,7 +69,7 @@ function stayTile(T, progs, extra) {
 RENDER.census = async box => {
   const st = censusState(); const todayIso = isoD(today0()); const isToday = st.r === 'today';
   const g = CGROUPS[st.by]; const progText = st.programs.length === CLINIC_PROGRAMS.length ? 'All clinic programs' : st.programs.join(', ');
-  box.append($$('h1', { text: 'Census and stays' }), $$('p', { cls: 'sub', text: progText + ' at CrossHope · ' + (isToday ? 'on the census right now' : (CRANGES.find(c => c[0] === st.r) || ['', 'Your dates'])[1] + ': ' + rangeLine(st)) + ' · Gaba/Springs nursing homes left out' }));
+  box.append($$('h1', {}, 'Census and stays', lsOnlyChip()), $$('p', { cls: 'sub', text: progText + ' at CrossHope · ' + (isToday ? 'on the census right now' : (CRANGES.find(c => c[0] === st.r) || ['', 'Your dates'])[1] + ': ' + rangeLine(st)) + ' · Gaba/Springs nursing homes left out' }));
   box.append(censusControls(st));
 
   if (isToday) {

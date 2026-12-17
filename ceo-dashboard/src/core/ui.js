@@ -157,6 +157,14 @@ table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0
 .toast{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none}
 .board .bhead{flex-wrap:wrap;gap:10px}.board .bhead img{height:30px;width:auto}
 }
+.mk{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;font-weight:600;margin-top:8px;line-height:1.35}.mk svg{flex:none;margin-top:1px}.mk .sub{display:block;font-weight:400;color:var(--text2);margin-top:1px}
+.mk.ok{color:var(--ok)}.mk.only,.mk.wait{color:var(--text2);font-weight:500}.mk.wait{font-style:italic;font-weight:400}
+.tile.dark .mk.ok{color:#86EFD8}.tile.dark .mk.only,.tile.dark .mk.wait,.tile.dark .mk .sub{color:#C9D8EA}
+.srcchip{display:inline-block;font-size:12px;font-weight:600;color:var(--text2);background:var(--hover);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+.mkchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.mkchip{display:inline-flex;gap:4px;align-items:baseline;font-size:13px;line-height:1.4;border-radius:999px;padding:5px 12px;text-decoration:none;border:1px solid transparent}
+.mkchip.ok{color:var(--ok);background:var(--okBg)}.mkchip.watch{color:var(--watch);background:var(--watchBg)}.mkchip.info{color:#374151;background:var(--hover)}button.mkchip{font-family:inherit;font-size:13px;line-height:1.4;margin:0;min-height:0;cursor:pointer}button.mkchip:hover{border-color:currentColor}
+.ck{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.ck.ok{color:var(--ok);font-weight:600}.ck.part{color:var(--watch)}
+#malky h2{display:flex;gap:8px;align-items:center}#malky h2 svg{color:var(--ok)}
 @media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 

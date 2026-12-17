@@ -16,7 +16,7 @@ RENDER.money = async box => {
     Promise.all(STAGES.map(s => moneyFeed(s.id))), moneyFeed('chg'), censusNow(), isWeekday(t0) ? attendanceDay(todayIso) : Promise.resolve(null), attendedRows(M.from, M.to)]);
   const rows = STAGES.map((s, i) => { const L = feeds[i]; const ages = L.map(r => { const d = parseDate(s.dos(r)); return d ? dayDiff(t0, d) : null; }); return { s, n: L.length, amt: L.reduce((a, r) => a + s.amt(r), 0), oldest: Math.max(-1, ...ages.filter(a => a != null)), b: BUCKETS.map(([lo, hi]) => L.reduce((a, r, j) => a + (ages[j] != null && ages[j] >= lo && ages[j] <= hi ? s.amt(r) : 0), 0)) }; });
   const total = rows.reduce((a, x) => a + x.amt, 0); const R = id => rows.find(x => x.s.id === id);
-  box.append($$('h1', { text: 'Money and follow-through' }), $$('p', { cls: 'sub', text: 'CrossHope clinic, all payers. Billed amounts, not what payers will pay.' }));
+  box.append($$('h1', {}, 'Money and follow-through', lsOnlyChip()), $$('p', { cls: 'sub', text: 'CrossHope clinic, all payers. Billed amounts, not what payers will pay.' }));
   box.append($$('div', { cls: 'tiles' },
     tile('Waiting to be paid', money0(total), 'Everything billed or ready to bill', true),
     tile('Ready to bill, no claim yet', money0(R('cq').amt), R('cq').n + ' approved ' + pl(R('cq').n, 'charge', 'charges')),

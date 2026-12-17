@@ -21,9 +21,11 @@ const PARTS = [
   'shared/census-and-stays.js',   // census, length of stay, every clinic program (tested)
   'shared/compare.js',            // compared with the stretch before (tested)
   'shared/board.js',              // board summary figures (tested)
+  'shared/malky-match.js',        // checked against Malky's sheet (tested)
   'core/node-exports.js',         // node tests stop here
   'core/data.js',                 // reading LightningStep (read only)
   'core/ui.js',                   // look and building blocks
+  'core/malky-ui.js',             // Malky's sheet on the pages (web app only)
   'core/frame.js',                // the dashboard page: top bar, menu, pages, address
   'pages/home.js',
   'pages/today.js',
