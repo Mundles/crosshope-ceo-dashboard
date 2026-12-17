@@ -94,7 +94,10 @@ function holidaysOf(y) {
   fixed(6, 4, 'July 4');
   add(nthDow(y, 8, 1, 1), 'Labor Day');
   const tg = nthDow(y, 10, 4, 4); add(tg, 'Thanksgiving'); add(addDays(tg, 1), 'Day after Thanksgiving');
-  if (isWeekday(new Date(y, 11, 24))) add(new Date(y, 11, 24), 'Christmas Eve');
+  // Mendy, 17 Dec 2026: when Christmas is on a Saturday (2027, 2032) it's kept Friday the 24th and Christmas Eve moves to
+  // Thursday the 23rd, so the clinic still closes two days.
+  if (new Date(y, 11, 25).getDay() === 6) add(new Date(y, 11, 23), 'Christmas Eve (observed)');
+  else if (isWeekday(new Date(y, 11, 24))) add(new Date(y, 11, 24), 'Christmas Eve');
   fixed(11, 25, 'Christmas');
   return (HOLIDAY_CACHE[y] = m);
 }

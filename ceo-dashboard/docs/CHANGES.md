@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0 (17 Dec 2026): compared with before, Board summary
+- Every tile on Home, Attendance and Census and stays gets an up or down line against the same stretch before (month so far vs the same days last month; a whole month vs the month before; week and day vs 7 days earlier; your own dates vs the same length just before). Stretches that reach today compare finished days only, and say which dates. Year to date has none (no CrossHope history before 2026).
+- New Board summary page: any month against the month before, or this month so far. One printed page, PDF, Excel, or copy for email. Counts only.
+- Devoted Health counts as Medicare Advantage.
+- Christmas on a Saturday (2027, 2032): Christmas is kept Friday the 24th and Christmas Eve moves to Thursday the 23rd (Mendy, 17 Dec).
+
 ## 0.3.1 (17 Dec 2026): fixes from the fresh-eyes review
 The reviewer re-checked November and year to date against LightningStep's own tables: everything matched (census days and people by program, average daily census 106.7, people per week 110.3, stays PHP 12.7 and IOP 7.3 days, attendance rate 86%, today's clinic census 114, year to date 77.0 and 211 people).
 - **Attendance rate counts finished days only.** Today is left out until it's over; before, one mark this morning put all of today's census in the count (1 of 4 marked counted as 25%). Same rule on Home, Attendance, Build a report and Census and stays. Weekdays nobody marked stay out of the rate and are now named next to it on Census and stays.

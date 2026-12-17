@@ -85,7 +85,8 @@ test('clinic holidays and closed days', () => {
   assert.strictEqual(C.holidayName('2027-01-01'), 'New Year’s Day');
   assert.strictEqual(C.holidayName('2021-12-31'), 'New Year’s Day (observed)'); // Jan 1 2022 was a Saturday
   assert.strictEqual(C.holidayName('2022-12-26'), 'Christmas (observed)'); assert.strictEqual(C.holidayName('2022-12-23'), ''); // Christmas Eve on a Saturday doesn't move
-  assert.strictEqual(C.holidayName('2021-12-24'), 'Christmas Eve and Christmas (observed)');
+  assert.strictEqual(C.holidayName('2021-12-24'), 'Christmas (observed)'); assert.strictEqual(C.holidayName('2021-12-23'), 'Christmas Eve (observed)'); // Christmas on a Saturday (Mendy, 17 Dec)
+  assert.strictEqual(C.holidayName('2027-12-23'), 'Christmas Eve (observed)'); assert.strictEqual(C.holidayName('2027-12-24'), 'Christmas (observed)');
   assert.strictEqual(C.holidayName('2026-11-25'), ''); assert.strictEqual(C.holidayName('2026-11-17'), '');
   // November 2026: nobody marked Nov 17, 25, 26, 27; census every weekday
   const cen = [], att = [];
