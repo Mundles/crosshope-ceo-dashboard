@@ -156,7 +156,10 @@ function dayCheck(iso) {
   if (!WEB) return Promise.resolve(null);
   return cached('daycheck:' + iso, async () => {
     const r = await fetch('/api/daycheck?day=' + iso, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', headers: JH });
-    if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400) || /text\/html/i.test(r.headers.get('content-type') || '')) throw new SignedOut();
+    const ct = r.headers.get('content-type') || '';
+    // Same rule as webFetch: a redirect, a 401, or App Service's own page means the Microsoft sign-in ended. An Azure
+    // error page on a slow read (5xx) is a problem to show, not a sign-in.
+    if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400) || r.status === 401 || (r.status < 500 && /text\/html/i.test(ct)) || (r.status === 403 && !/json/i.test(ct))) throw new SignedOut();
     let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
     if (!r.ok) return { problem: (j && j.problem) || 'Couldn’t read the group sessions (' + r.status + ').' };
     if (!j || !Array.isArray(j.rows)) return { problem: 'The dashboard server didn’t send the group sessions.' };

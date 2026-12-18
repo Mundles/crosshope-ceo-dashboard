@@ -46,7 +46,9 @@ test('finished day: present, absent with reasons, discharged and notes', () => {
   assert.strictEqual(G.n.noReason, 1); assert.strictEqual(G.n.notesOpen, 3); assert.strictEqual(G.n.groupSaysAbsent, 1); assert.strictEqual(G.n.notMarked, 0);
   assert.strictEqual(G.upToDate, false);
   const todo = C.groupCheckTodo(G).map(t => t.text + ' | ' + t.who);
-  assert.deepStrictEqual(todo, ['1 absence with no reason | Christy or Tamara', '1 person marked attended but absent in group | Christy', '3 notes not signed yet | Connie']);
+  assert.deepStrictEqual(todo, ['1 absence with no reason | Christy or Tamara', '1 person marked attended but absent in group | Christy', '3 group notes not written or signed yet | Connie']);
+  assert.strictEqual(hugo.noteOpen, false, 'absent in group is Christy\'s, not a note for Connie');
+  assert.strictEqual(mabel.noteOpen, true, 'an unsigned absence note counts too');
 });
 
 test('today: notes are not judged yet; nobody marked shows as not marked', () => {
@@ -60,9 +62,13 @@ test('today: notes are not judged yet; nobody marked shows as not marked', () =>
 test('up to date: everyone marked, every absence has a reason, every note signed', () => {
   const e = [{ name: 'Pinecrest, Olive', program: 'PHP' }, { name: 'Hollowell, Rex', program: 'PHP' }];
   const a = [{ name: 'Pinecrest, Olive', program: 'PHP' }];
-  const k = { sessions: { PHP: 1, IOP: 1 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'signed' }, { program: 'PHP', name: 'Rex Hollowell', mark: 'unexcused', note: 'unsigned', reason: 'Other (typed in)' }] };
+  const k = { sessions: { PHP: 1, IOP: 1 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'signed' }, { program: 'PHP', name: 'Rex Hollowell', mark: 'unexcused', note: 'signed', reason: 'Other (typed in)' }] };
   const G = C.groupCheckBoard(e, a, k, [], { day: '2026-12-15', finished: true });
   assert.strictEqual(G.upToDate, true);
+  k.rows[1].note = 'unsigned';
+  const G2 = C.groupCheckBoard(e, a, k, [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(G2.upToDate, false, 'an unsigned absence note keeps the day open');
+  assert.deepStrictEqual(C.groupCheckTodo(G2).map(t => t.who), ['Connie']);
   assert.deepStrictEqual(C.groupCheckTodo(G), []);
 });
 
@@ -72,4 +78,43 @@ test('a discharge before the day does not explain a missing mark; the same name 
   const G = C.groupCheckBoard(e, [], k, [{ name: 'Ned Sparrowhill', date: '2026-12-10', type: 'x' }], { day: '2026-12-15', finished: true });
   assert.deepStrictEqual(G.PHP.notMarked.map(x => x.name), ['Ned Sparrowhill']);
   assert.deepStrictEqual(G.IOP.notMarked.map(x => x.name), ['Olive Pinecrest'], 'a PHP absence does not count for IOP');
+});
+
+test('a discharge weeks later does not explain an older day', () => {
+  const e = [{ name: 'Sparrowhill, Ned', program: 'PHP' }];
+  const G = C.groupCheckBoard(e, [], { sessions: { PHP: 1, IOP: 0 }, rows: [] }, [{ name: 'Ned Sparrowhill', date: '2026-12-16', type: 'x' }], { day: '2026-12-01', finished: true });
+  assert.deepStrictEqual(G.PHP.notMarked.map(x => x.name), ['Ned Sparrowhill']);
+  const G2 = C.groupCheckBoard(e, [], { sessions: { PHP: 1, IOP: 0 }, rows: [] }, [{ name: 'Ned Sparrowhill', date: '2026-12-14', type: 'x' }], { day: '2026-12-11', finished: true });
+  assert.strictEqual(G2.PHP.discharged.length, 1, 'Friday the 11th is explained by a discharge on Monday the 14th');
+});
+
+test('two people with one name are never merged', () => {
+  const e = [{ name: 'Pinecrest, Olive', program: 'PHP' }, { name: 'Pinecrest, Olive Mae', program: 'PHP' }, { name: 'Lantern, Pia', program: 'PHP' }];
+  const G = C.groupCheckBoard(e, [], { sessions: { PHP: 1, IOP: 0 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'excused', note: 'signed', reason: 'Work' }] }, [], { day: '2026-12-15', finished: true });
+  assert.deepStrictEqual(G.PHP.sameName.map(x => x.name), ['Olive Pinecrest']);
+  assert.strictEqual(G.PHP.absent.length, 0);
+  assert.strictEqual(G.upToDate, false);
+  const G2 = C.groupCheckBoard([{ name: 'Lantern, Pia', program: 'PHP' }], [], { sessions: { PHP: 1, IOP: 0 }, rows: [{ program: 'PHP', name: 'Pia Lantern', mark: 'excused', note: 'signed', reason: 'Work', sameName: true }] }, [], { day: '2026-12-15', finished: true });
+  assert.deepStrictEqual(G2.PHP.sameName.map(x => x.name), ['Pia Lantern'], 'the server saw two people with this name');
+});
+
+test('in the group but on neither list; unread notes; duplicate sessions prefer the signed note', () => {
+  const e = [{ name: 'Lantern, Pia', program: 'IOP' }];
+  const a = [{ name: 'Ferncastle, Hugo', program: 'IOP' }];
+  const k = { sessions: { PHP: 0, IOP: 2 }, rows: [
+    { program: 'IOP', name: 'Pia Lantern', mark: 'excused', note: 'unread' },
+    { program: 'IOP', name: 'Hugo Ferncastle', mark: 'present', note: 'unsigned' }, { program: 'IOP', name: 'Hugo Ferncastle', mark: 'present', note: 'signed' },
+    { program: 'IOP', name: 'Tilly Ashgrove', mark: 'present', note: 'signed' }, { program: 'IOP', name: 'Bram Wicklow', mark: 'excused', note: 'signed', reason: 'Work' }] };
+  const G = C.groupCheckBoard(e, a, k, [], { day: '2026-12-15', finished: true });
+  assert.deepStrictEqual(G.IOP.notOnList.map(x => x.name + ' ' + x.mark), ['Bram Wicklow excused', 'Tilly Ashgrove present']);
+  assert.strictEqual(G.n.presentNotOnList, 1);
+  assert.strictEqual(G.IOP.present[0].note, 'signed');
+  const pia = G.IOP.absent[0];
+  assert.strictEqual(pia.unread, true); assert.strictEqual(pia.noReason, false);
+  assert.deepStrictEqual(C.groupCheckTodo(G).map(t => t.who), ['check in LightningStep', 'press Refresh']);
+});
+
+test('today, as the server sees it: present notes are not judged', () => {
+  const G = C.groupCheckBoard([], [{ name: 'Lantern, Pia', program: 'IOP' }], { finished: false, sessions: { PHP: 0, IOP: 1 }, rows: [{ program: 'IOP', name: 'Pia Lantern', mark: 'present', note: 'not read' }] }, [], { day: '2026-12-17', finished: false });
+  assert.strictEqual(G.n.notesOpen, 0); assert.strictEqual(G.n.unread, 0);
 });
