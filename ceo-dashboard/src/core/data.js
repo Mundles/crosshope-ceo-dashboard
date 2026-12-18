@@ -78,10 +78,13 @@ function censusRows(from, to) {
   return inPieces(from, to, 'cen', async (a, b) => {
     const parts = await Promise.all(GROUP_PROGRAM_IDS.map(async ([prog, id]) => {
       const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
-      return (j.alldata || []).map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: prog, payor: stripTags(r.payor) }))
+      return (j.alldata || []).filter(r => String(r.location_id) === LOCATION_ID)
+        .map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: dayProgram(r.pgmname) || prog, payor: stripTags(r.payor) }))
         .filter(r => r.date && !isTestName(r.name)); // member IDs in this feed are dropped here and never kept
     }));
-    return [].concat(...parts);
+    // 0.8.1 review: a move between a program and its copy (219 and 233, say) could list the move day in both; count it once.
+    const seen = new Set();
+    return [].concat(...parts).filter(r => { const k = (r.client || r.mrn) + '|' + r.date + '|' + r.program; if (seen.has(k)) return false; seen.add(k); return true; });
   });
 }
 // Everyone on the census right now (all programs), with payer and authorization dates

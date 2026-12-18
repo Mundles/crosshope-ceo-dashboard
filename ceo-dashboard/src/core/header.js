@@ -32,9 +32,9 @@ const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
-const PROGRAM_IDS = { PHP: '219', IOP: '20' }; // census by date range (verified 16 Dec 2026)
+// Census by date range for PHP (219) and IOP (20), verified 16 Dec 2026.
 // 0.8.1: LightningStep's auto-charge-off copies "PHP." (233) and "IOP. 1" (230) count with PHP and IOP on every page
 // (Census and stays already did). Only test patients were in them on 18 Dec 2026, so no number changed.
 const GROUP_PROGRAM_IDS = [['PHP', '219'], ['PHP', '233'], ['IOP', '20'], ['IOP', '230']];
-const dayProgram = name => { const p = clinicProgram(name); return p === 'PHP' || p === 'IOP' ? p : null; };
+const dayProgram = name => { const s = stripTags(name).toUpperCase().replace(/\s+/g, ' ').trim(); return /^PHP\.?$/.test(s) ? 'PHP' : /^IOP(\. ?1)?$/.test(s) ? 'IOP' : null; };
 const ATTENDED_REPORT = '14';       // custom report "Attended Days (PHP and IOP days delivered)"

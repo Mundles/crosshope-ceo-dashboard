@@ -32,11 +32,11 @@ const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
 const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
-const PROGRAM_IDS = { PHP: '219', IOP: '20' }; // census by date range (verified 16 Dec 2026)
+// Census by date range for PHP (219) and IOP (20), verified 16 Dec 2026.
 // 0.8.1: LightningStep's auto-charge-off copies "PHP." (233) and "IOP. 1" (230) count with PHP and IOP on every page
 // (Census and stays already did). Only test patients were in them on 18 Dec 2026, so no number changed.
 const GROUP_PROGRAM_IDS = [['PHP', '219'], ['PHP', '233'], ['IOP', '20'], ['IOP', '230']];
-const dayProgram = name => { const p = clinicProgram(name); return p === 'PHP' || p === 'IOP' ? p : null; };
+const dayProgram = name => { const s = stripTags(name).toUpperCase().replace(/\s+/g, ' ').trim(); return /^PHP\.?$/.test(s) ? 'PHP' : /^IOP(\. ?1)?$/.test(s) ? 'IOP' : null; };
 const ATTENDED_REPORT = '14';       // custom report "Attended Days (PHP and IOP days delivered)"
 
 // ---------- dates, names and the counting rules (no page needed; tests/numbers.test.js checks these) ----------
@@ -701,7 +701,7 @@ function groupCheckTodo(b) {
 
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS, priorRange, finishedPart, cmpWords, spanLabel, boardFigures, boardVal, boardChange, boardDir, boardText, malkyCheck, malkyNameMap, malkyNameScore, payerFamily, jaroWinkler, groupCheckBoard, groupCheckTodo, today0 };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS, priorRange, finishedPart, cmpWords, spanLabel, boardFigures, boardVal, boardChange, boardDir, boardText, malkyCheck, malkyNameMap, malkyNameScore, payerFamily, jaroWinkler, groupCheckBoard, groupCheckTodo, today0, dayProgram, GROUP_PROGRAM_IDS, CLINIC_PGM_IDS };
   return;
 }
 
@@ -784,10 +784,13 @@ function censusRows(from, to) {
   return inPieces(from, to, 'cen', async (a, b) => {
     const parts = await Promise.all(GROUP_PROGRAM_IDS.map(async ([prog, id]) => {
       const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
-      return (j.alldata || []).map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: prog, payor: stripTags(r.payor) }))
+      return (j.alldata || []).filter(r => String(r.location_id) === LOCATION_ID)
+        .map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: dayProgram(r.pgmname) || prog, payor: stripTags(r.payor) }))
         .filter(r => r.date && !isTestName(r.name)); // member IDs in this feed are dropped here and never kept
     }));
-    return [].concat(...parts);
+    // 0.8.1 review: a move between a program and its copy (219 and 233, say) could list the move day in both; count it once.
+    const seen = new Set();
+    return [].concat(...parts).filter(r => { const k = (r.client || r.mrn) + '|' + r.date + '|' + r.program; if (seen.has(k)) return false; seen.add(k); return true; });
   });
 }
 // Everyone on the census right now (all programs), with payer and authorization dates
@@ -2096,7 +2099,7 @@ RENDER.board = async box => {
           $$('td', { cls: 'r chg ' + dir, text: noArrow ? 'As of today' : boardChange(a, b, kind) })); })));
     sheet.append($$('div', { cls: 'btwrap' }, t)); // 0.5.0: scrolls sideways on a narrow phone instead of spilling out
   });
-  sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
+  sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names. New admissions leave out moves between programs (PHP to IOP and the like).' }));
   box.append(sheet);
   if (WEB) { // 0.6.0: one line on how the month's attended days agree with Malky's sheet
     const mkNote = $$('p', { cls: 'note', text: 'Checking the attended days against Malky’s sheet…' }); sheet.append(mkNote); const myRoute = ROUTE_N;

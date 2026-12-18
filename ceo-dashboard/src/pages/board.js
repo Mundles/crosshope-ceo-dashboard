@@ -39,7 +39,7 @@ RENDER.board = async box => {
           $$('td', { cls: 'r chg ' + dir, text: noArrow ? 'As of today' : boardChange(a, b, kind) })); })));
     sheet.append($$('div', { cls: 'btwrap' }, t)); // 0.5.0: scrolls sideways on a narrow phone instead of spilling out
   });
-  sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names.' }));
+  sheet.append($$('p', { cls: 'note', text: 'Clinic programs: PHP, IOP, OP, OBOT/OP and OBOT at CrossHope (location 21). Gaba/Springs nursing homes and test patients are left out. Average daily census is census days divided by calendar days. Showed up is attended days divided by census days on weekdays that have marks. Average stay is days from admission to discharge, for people discharged in the month (same-day stays left out). Green is better, orange is worse; payer shares, stays and discharges have no color. No patient names. New admissions leave out moves between programs (PHP to IOP and the like).' }));
   box.append(sheet);
   if (WEB) { // 0.6.0: one line on how the month's attended days agree with Malky's sheet
     const mkNote = $$('p', { cls: 'note', text: 'Checking the attended days against Malky’s sheet…' }); sheet.append(mkNote); const myRoute = ROUTE_N;

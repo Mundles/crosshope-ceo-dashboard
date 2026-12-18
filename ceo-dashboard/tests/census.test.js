@@ -72,3 +72,11 @@ test('length of stay and same-day stays', () => {
   const O = C.stayStats(dcs, { from: '2026-10-01', to: '2026-10-31', programs: ['PHP'] });
   assert.deepStrictEqual([O.discharges, O.avg, O.types['Moved to another level of care']], [1, 20, 1]);
 });
+
+test('copy programs count with PHP and IOP, and the id lists agree (0.8.1)', () => {
+  assert.strictEqual(C.dayProgram('PHP'), 'PHP'); assert.strictEqual(C.dayProgram('PHP.'), 'PHP');
+  assert.strictEqual(C.dayProgram('IOP'), 'IOP'); assert.strictEqual(C.dayProgram('IOP. 1'), 'IOP'); assert.strictEqual(C.dayProgram(' iop.  1 '), 'IOP');
+  assert.strictEqual(C.dayProgram('IOP Step Down'), null); assert.strictEqual(C.dayProgram('OP'), null); assert.strictEqual(C.dayProgram('OBOT/OP - Gaba/Springs'), null); assert.strictEqual(C.dayProgram(''), null);
+  ['219', '233', '20', '230'].forEach(id => assert.ok(C.GROUP_PROGRAM_IDS.some(x => x[1] === id) && C.CLINIC_PGM_IDS.includes(id), id));
+  C.GROUP_PROGRAM_IDS.forEach(([p]) => assert.ok(p === 'PHP' || p === 'IOP'));
+});
