@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.7.1
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere).
+// @version      0.8.0
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere). 0.8.0: a moon/sun switch for dark and light (follows the device until picked), a short tour with arrows on the first visit and a question-mark button to see it again, and bigger tap targets on a phone.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.7.1';
+const VERSION = '0.8.0';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
@@ -644,7 +644,8 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
       const notes = presents.map(x => x.note);
       const note = !presents.length ? (absentRow ? 'absent in group' : rows.length ? 'not marked in group' : 'not in the session')
         : notes.includes('unsigned') ? 'unsigned' : notes.includes('unread') ? 'unread' : notes.includes('signed') ? 'signed' : notes[0];
-      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: note === 'not marked in group', noSession: note === 'not in the session',
+      // While the day is still going, not being marked in group yet is normal; it counts once the day is over.
+      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: finished && note === 'not marked in group', noSession: finished && note === 'not in the session',
         noteOpen: finished && note === 'unsigned', unread: finished && note === 'unread' });
       return;
     }
@@ -893,6 +894,9 @@ const ICON = {
   back: '<path d="M15 18l-6-6 6-6"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.3"/><path d="M12 17.6v.01"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
 // CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), on white, shrunk to 355x80 WebP (sharp at 40 px tall).
@@ -1038,6 +1042,42 @@ table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0
 .mkchip.ok{color:var(--ok);background:var(--okBg)}.mkchip.watch{color:var(--watch);background:var(--watchBg)}.mkchip.info{color:#374151;background:var(--hover)}button.mkchip{font-family:inherit;font-size:13px;line-height:1.4;margin:0;min-height:0;cursor:pointer}button.mkchip:hover{border-color:currentColor}
 .ck{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.ck.ok{color:var(--ok);font-weight:600}.ck.part{color:var(--watch)}
 #malky h2{display:flex;gap:8px;align-items:center}#malky h2 svg{color:var(--ok)}
+/* 0.8.0: icon buttons in the top bar (light/dark, the tour) */
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:999px;cursor:pointer;padding:0;flex:none}
+.ibtn:hover{background:var(--hover)}
+@media (max-width:430px){.top .upd{display:none}}
+/* 0.8.0: bigger tap targets on a phone (sort buttons in table headers, Malky chips, check boxes) */
+@media (max-width:760px){table.t thead th button{min-height:40px;padding:8px 0}button.mkchip{min-height:40px;padding:8px 14px}.form label.c{min-height:40px}.form label.c input{width:22px;height:22px}}
+/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Printing is always light. */
+html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#4A5A75}
+html[data-theme="dark"] .btn,html[data-theme="dark"] .box,html[data-theme="dark"] .pills button,html[data-theme="dark"] .tabs,html[data-theme="dark"] body.sheet nav.side{background:var(--card)}
+html[data-theme="dark"] .seg button{color:var(--text2)}html[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--card);color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+html[data-theme="dark"] nav.side a{color:var(--text)}html[data-theme="dark"] nav.side a:hover{background:var(--hover)}html[data-theme="dark"] nav.side a[aria-current="page"]{color:var(--blue)}
+html[data-theme="dark"] .info{color:#C9D6FF}html[data-theme="dark"] .st.info,html[data-theme="dark"] .mkchip.info,html[data-theme="dark"] .cmp.flat .m,html[data-theme="dark"] .cmp.same .m{color:var(--text2)}
+html[data-theme="dark"] .form .h,html[data-theme="dark"] .box .d{color:var(--text)}html[data-theme="dark"] .tabs a,html[data-theme="dark"] .tabs button{color:var(--text2)}html[data-theme="dark"] .tabs [aria-current="page"]{color:var(--blue)}
+html[data-theme="dark"] .toast{background:#E6EAF1;color:#0E1522}
+html[data-theme="dark"] table.t tbody th{background:var(--card)}html[data-theme="dark"] table.t tbody tr:hover td,html[data-theme="dark"] table.t tbody tr:hover th{background:var(--hover)}
+html[data-theme="dark"] .brand img{background:#fff;border-radius:8px;padding:2px 8px;box-sizing:content-box}
+html[data-theme="dark"] .tile.dark{border-color:#2D4A78}
+html[data-theme="dark"] .chart .shut{background:var(--soft)}
+html[data-theme="dark"] .board .bhead img{background:#fff;border-radius:8px;padding:4px 10px;box-sizing:content-box}
+html[data-theme="dark"] .scrim{background:rgba(0,0,0,.55)}
+html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="dark"] .board .bhead{border-bottom-color:#36528A}
+@media print{html[data-theme="dark"]{color-scheme:light;--bg:#fff;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}html[data-theme="dark"] .brand img,html[data-theme="dark"] .board .bhead img{background:none;padding:0}html[data-theme="dark"] .info{color:#1E3A8A}}
+/* 0.8.0: the tour. A lit-up box around the feature, a card with an arrow that points at it. */
+.tour-block{position:fixed;inset:0;z-index:90;background:transparent}
+.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;transition:all .18s ease;outline:2px solid #fff;outline-offset:0}
+.tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
+.tour-card p{margin:0 0 14px;color:var(--text2)}
+.tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}
+.tour-card .tour-x:hover{background:var(--hover)}
+.tour-card .tour-row{display:flex;align-items:center;gap:8px}.tour-card .tour-n{font-size:12.5px;color:var(--text2);margin-right:auto}
+.tour-card .btn{min-height:40px}
+.tour-arrow{position:absolute;width:16px;height:16px;background:var(--card);transform:rotate(45deg);border-radius:3px}
+.tour-dots{display:flex;gap:5px;margin:0 0 12px}.tour-dots i{width:7px;height:7px;border-radius:9px;background:var(--line2)}.tour-dots i.on{background:var(--blue);width:18px}
+@media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 @media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
@@ -1180,7 +1220,7 @@ const mkPersonCell = (K, name) => { if (!K) return ''; const p = K.byPerson.get(
 const mkDayWord = d => ({ verified: 'Verified', missing: 'Not on her sheet yet', later: 'Not entered yet', program: 'Program differs' })[d.state] || '';
 
 // ---------- the dashboard page (on LightningStep's robots.txt page, opened at #ceo/...) ----------
-const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [] };
+const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [], themeBtn: null, helpBtn: null };
 const PAGES = [
   { id: 'home', name: 'Home', icon: 'home', period: true },
   { id: 'today', name: "Today's check-in", icon: 'today' },
@@ -1212,11 +1252,15 @@ function buildFrame() {
     const fav = document.createElement('link'); fav.rel = 'icon'; fav.type = 'image/svg+xml'; fav.href = 'data:image/svg+xml,' + encodeURIComponent(STAR_ICON_SVG); document.head.append(fav);
   }
   document.head.append($$('style', {}, CSS));
+  applyTheme(); watchTheme();
   document.body.innerHTML = ''; document.body.removeAttribute('style');
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn refresh', type: 'button', 'aria-label': 'Refresh', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), $$('span', { cls: 'lbl', text: 'Refresh' }));
-  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
+  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleTheme });
+  APP.helpBtn = $$('button', { cls: 'ibtn help', type: 'button', 'aria-label': 'Take the tour', title: 'Take the tour', onclick: startTour }, svgIcon(ICON.help, 20));
+  applyTheme();
+  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.helpBtn);
   APP.nav = $$('nav', { cls: 'side', 'aria-label': 'Dashboard pages' });
   APP.main = $$('main', { id: 'ceo-main' });
   APP.tabs = $$('nav', { cls: 'tabs', 'aria-label': 'Main pages' });
@@ -1268,11 +1312,146 @@ async function route() {
     await boot(); paintNav();
     const box = $$('div'); await RENDER[APP.page](box);
     if (me !== ROUTE_N) return;
-    APP.main.innerHTML = ''; APP.main.append(box); stamp(); window.scrollTo(0, 0);
+    APP.main.innerHTML = ''; APP.main.append(box); stamp(); if (!TOUR.on) window.scrollTo(0, 0);
+    maybeStartTour();
   } catch (e) { if (me === ROUTE_N) showError(e); console.error(e); }
 }
 const RENDER = {};
 const foot = t => $$('p', { cls: 'foot', text: t + ' CEO Dashboard ' + VERSION + '.' });
+
+// ---------- light and dark, and the tour (0.8.0) ----------
+// Mendy's ask (18 Dec 2026): a moon/sun switch for dark and light, short tour cards with arrows to the features when
+// Abigail signs on the first time, and a question-mark button to see the tour again anytime.
+// Two settings are kept in this browser only (localStorage), never patient data: the light/dark choice and whether
+// the tour was seen. With no choice made, the page follows the phone's or computer's own light/dark setting.
+const THEME_KEY = 'ceoDashTheme', TOUR_KEY = 'ceoDashTourSeen', TOUR_VERSION = '1';
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage off: the choice lasts this visit only */ } }
+};
+const darkQuery = () => { try { return window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { return null; } };
+function themeNow() { const s = store.get(THEME_KEY); if (s === 'dark' || s === 'light') return s; const q = darkQuery(); return q && q.matches ? 'dark' : 'light'; }
+function applyTheme() {
+  const t = themeNow(); document.documentElement.setAttribute('data-theme', t);
+  if (WEB) { let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'theme-color'); document.head.append(m); } m.setAttribute('content', t === 'dark' ? '#162033' : '#FFFFFF'); }
+  const b = APP.themeBtn;
+  if (b) { b.textContent = ''; b.append(svgIcon(t === 'dark' ? ICON.sun : ICON.moon, 18)); const w = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', w); b.title = w; }
+}
+function toggleTheme() { store.set(THEME_KEY, themeNow() === 'dark' ? 'light' : 'dark'); applyTheme(); if (TOUR.on) tourPlace(); }
+function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.addEventListener('change', () => { if (!store.get(THEME_KEY)) applyTheme(); }); }
+
+// ----- the tour -----
+const isPhone = () => window.matchMedia('(max-width:760px)').matches;
+const shown = el => { if (!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+const navLink = id => document.querySelector((isPhone() ? '.tabs' : 'nav.side') + ' a[href^="#ceo/' + id + '"]');
+const textOf = v => typeof v === 'function' ? v() : v;
+// Each stop: a title, a short text, and the thing the arrow points at (none for the welcome card). Shown on Home.
+const TOUR_STOPS = [
+  { title: 'Welcome to your CEO dashboard', text: 'Live numbers from LightningStep, on your phone and your computer. It’s read only: nothing here changes LightningStep. Here’s a one-minute look around.' },
+  { title: 'Your pages', el: () => (isPhone() ? document.querySelector('.tabs') : document.querySelector('nav.side')),
+    text: () => isPhone() ? 'Tap a page along the bottom. More holds Money, Board summary and Build a report.' : 'Home, Today’s check-in, Attendance, Census and stays, Money, Board summary and Build a report.' },
+  { title: 'Pick the stretch', el: () => APP.seg, text: 'Yesterday, this week, this month or last month. Home and Attendance follow what you pick.' },
+  { title: 'The main numbers', el: () => document.querySelector('#ceo-main .tiles'), text: 'Each box compares with the same stretch before: green when it moved the good way, orange when it didn’t.' },
+  { title: 'Checked against Malky’s sheet', el: () => document.querySelector('#ceo-main .tiles .mk.ok'), optional: true,
+    text: 'The green double check means those attended days match Malky’s master billing sheet. “LightningStep only” means her sheet doesn’t cover that number.' },
+  { title: 'Needs your eye', el: () => document.getElementById('ceo-eye'), text: 'Things worth a look right now. Tap one to open it.' },
+  { title: 'Today’s check-in', el: () => navLink('today'), text: 'Each morning: who was absent and why, who left, whose notes aren’t signed, and a green “Up to date” once the day is done.' },
+  { title: 'Board summary and reports', el: () => (isPhone() ? document.querySelector('.tabs .more') : navLink('board')),
+    text: () => isPhone() ? 'Under More: the Board summary (a month against the month before, ready to print or email), Money, and Build a report with Excel.' : 'A month against the month before, ready to print or email. Build a report, just below, makes any report with Excel and CSV.' },
+  { title: 'Refresh', el: () => document.querySelector('.top .refresh'), text: 'Each page loads fresh from LightningStep when you open it. Refresh pulls everything again.' },
+  { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap the moon for dark mode, the sun for light. Your choice stays on this device.' },
+  { title: 'See this again anytime', el: () => APP.helpBtn, text: 'Tap the question mark to go through this tour again.' }
+];
+const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false };
+const tourSeen = () => store.get(TOUR_KEY) === TOUR_VERSION;
+function waitFor(f, ms) {
+  return new Promise(res => { const t0 = Date.now(); (function tick() { let v = null; try { v = f(); } catch (e) { v = null; } if (v || Date.now() - t0 > ms) return res(v || null); setTimeout(tick, 150); })(); });
+}
+// First visit: start once Home has drawn. Any page: the question mark starts it (it opens Home first).
+function maybeStartTour() { if (TOUR.offered || TOUR.on || tourSeen() || APP.page !== 'home') return; TOUR.offered = true; setTimeout(() => { if (APP.page === 'home') startTour(); }, 700); }
+async function startTour() {
+  if (TOUR.on) return;
+  TOUR.on = true; toggleSheet(false);
+  if (APP.page !== 'home') go('home', { p: APP.period });
+  const ready = await waitFor(() => (APP.page === 'home' && shown(document.querySelector('#ceo-main .tiles')) ? true : null), 25000);
+  if (!ready) { TOUR.on = false; toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
+  window.scrollTo(0, 0);
+  // Malky's line fills in a moment after the tiles; give it a few seconds, then leave its stop out if it isn't there.
+  if (WEB) await waitFor(() => document.querySelector('#ceo-main .tiles .mk.ok'), 6000);
+  TOUR.stops = TOUR_STOPS.filter(s => !s.el || shown(s.el()));
+  const hole = $$('div', { cls: 'tour-hole none' }), arrow = $$('div', { cls: 'tour-arrow', 'aria-hidden': 'true' });
+  const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title' });
+  const block = $$('div', { cls: 'tour-block', 'aria-hidden': 'true', onclick: e => e.stopPropagation() });
+  TOUR.box = { hole, arrow, card, block };
+  document.body.append(block, hole, card);
+  window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  tourShow(0);
+}
+function tourKey(e) {
+  if (!TOUR.on) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(TOUR.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(TOUR.i - 1); }
+}
+function endTour() {
+  store.set(TOUR_KEY, TOUR_VERSION);
+  if (TOUR.box) Object.values(TOUR.box).forEach(n => n.remove());
+  window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true); document.removeEventListener('keydown', tourKey, true);
+  TOUR.on = false; TOUR.box = null; TOUR.el = null;
+  if (APP.helpBtn) APP.helpBtn.focus();
+}
+function tourShow(i) {
+  if (!TOUR.on) return;
+  if (i < 0) i = 0;
+  if (i >= TOUR.stops.length) return endTour();
+  TOUR.i = i; const s = TOUR.stops[i]; const n = TOUR.stops.length;
+  let el = s.el ? s.el() : null; if (el && !shown(el)) el = null;
+  TOUR.el = el;
+  // Bring it into view first (the top bar and the phone's tabs stay put on their own).
+  if (el && !el.closest('.top') && !el.closest('.tabs')) {
+    const r = el.getBoundingClientRect(), topBar = document.querySelector('.top'), tb = topBar ? topBar.getBoundingClientRect().bottom : 0;
+    const bottomBar = isPhone() && document.querySelector('.tabs') ? document.querySelector('.tabs').getBoundingClientRect().height : 0;
+    if (r.top < tb + 8 || r.bottom > window.innerHeight - bottomBar - 8) window.scrollBy(0, r.top - tb - Math.max(16, (window.innerHeight - tb - bottomBar - Math.min(r.height, 300)) / 3));
+  }
+  const { card, arrow } = TOUR.box; card.textContent = '';
+  const last = i === n - 1;
+  const dots = $$('div', { cls: 'tour-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, k) => $$('i', { cls: k === i ? 'on' : '' })));
+  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1) }, last ? 'Done' : 'Next');
+  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: endTour }, '×'),
+    $$('h3', { id: 'tour-title', text: s.title }), $$('p', { text: textOf(s.text) }), dots,
+    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: endTour }, 'Skip'), next));
+  tourPlace(); next.focus({ preventScroll: true });
+}
+// Puts the lit-up box on the feature and the card beside it, with the arrow on the card's edge lined up with the
+// feature's middle. Tries below, above, right, left, in that order, and keeps the card on screen.
+function tourPlace() {
+  if (!TOUR.on || !TOUR.box) return;
+  const { hole, card, arrow } = TOUR.box, el = TOUR.el, vw = document.documentElement.clientWidth, vh = window.innerHeight, M = 12, GAP = 16, PAD = 6;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (!el || !shown(el)) {
+    hole.className = 'tour-hole none'; hole.removeAttribute('style'); arrow.style.display = 'none';
+    card.style.left = Math.max(M, (vw - card.offsetWidth) / 2) + 'px'; card.style.top = Math.max(M, (vh - card.offsetHeight) / 2.4) + 'px'; card.dataset.side = 'none'; return;
+  }
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  const boxOf = e => { const b = e.getBoundingClientRect(); return { left: clamp(b.left - PAD, 2, vw - 2), top: clamp(b.top - PAD, 2, vh - 2), right: clamp(b.right + PAD, 2, vw - 2), bottom: clamp(b.bottom + PAD, 2, vh - 2) }; };
+  const roomOf = r => ({ bottom: vh - r.bottom, top: r.top, right: vw - r.right, left: r.left });
+  const fitsIn = (room, sd) => (sd === 'bottom' || sd === 'top' ? room[sd] >= ch + GAP + M : room[sd] >= cw + GAP + M);
+  // A feature too big to leave room for the card on any side (the four number boxes on a phone): point at its first
+  // part instead, so the arrow always lands on what the card talks about.
+  let t = el, r = boxOf(t), room = roomOf(r);
+  while (!['bottom', 'top', 'right', 'left'].some(sd => fitsIn(room, sd)) && t.firstElementChild && shown(t.firstElementChild)) { t = t.firstElementChild; r = boxOf(t); room = roomOf(r); }
+  hole.className = 'tour-hole'; Object.assign(hole.style, { left: r.left + 'px', top: r.top + 'px', width: (r.right - r.left) + 'px', height: (r.bottom - r.top) + 'px' });
+  arrow.style.display = '';
+  const side = ['bottom', 'top', 'right', 'left'].find(sd => fitsIn(room, sd)) || (room.bottom >= room.top ? 'bottom' : 'top');
+  const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+  let x, y;
+  if (side === 'bottom' || side === 'top') { x = clamp(cx - cw / 2, M, vw - cw - M); y = side === 'bottom' ? r.bottom + GAP : r.top - GAP - ch; y = clamp(y, M, vh - ch - M); }
+  else { y = clamp(cy - ch / 2, M, vh - ch - M); x = side === 'right' ? r.right + GAP : r.left - GAP - cw; }
+  card.style.left = Math.round(x) + 'px'; card.style.top = Math.round(y) + 'px'; card.dataset.side = side;
+  const H = 8; // half the arrow square
+  if (side === 'bottom' || side === 'top') { arrow.style.left = Math.round(clamp(cx - x - H, 10, cw - 26)) + 'px'; arrow.style.top = (side === 'bottom' ? -H : ch - H) + 'px'; }
+  else { arrow.style.top = Math.round(clamp(cy - y - H, 10, ch - 26)) + 'px'; arrow.style.left = (side === 'right' ? -H : cw - H) + 'px'; }
+}
 
 // ---------- Home ----------
 // Loads the attended days and census days for the period and for the month on the chart, plus today's census.
@@ -1343,7 +1522,7 @@ RENDER.home = async box => {
   if (!eye.children.length) eye.append(clear);
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: (weekdaysBetween(D.M.from, D.M.to).length > 13 ? 'Top number: attended. Point at a day to see the census too.' : 'Top number: attended / on the census.') + ' Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' Closed: ' + closedLine(D.SM.closed) + '.' : '') })),
-    $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
+    $$('section', { cls: 'card', id: 'ceo-eye' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
   // payer table + quick buttons
   const payRows = S.byPayer;
   box.append($$('div', { cls: 'grid2' },
@@ -1466,7 +1645,7 @@ function groupCheckStatus(G, isToday) {
   if (!n.sessions) return $$('div', { cls: 'info' }, $$('b', { text: 'No PHP or IOP group session in LightningStep for this day. ' }), 'Without one there are no group marks, absence reasons or group notes. Connie (or whoever ran group) makes the session in LightningStep.');
   if (isToday || !G.finished) return $$('div', { cls: 'info' }, $$('b', { text: isToday ? 'Group is today. ' : 'This day isn’t over yet in Arkansas. ' }), 'So far: ' + counts + '. Absences and reasons fill in as Christy marks them; notes are checked once the day is over. Tamara’s Morning check finishes the day the next weekday morning.');
   if (G.upToDate) return $$('div', { cls: 'info', style: 'background:var(--okBg);border-color:var(--ok);color:var(--ok)' }, $$('b', { text: '✓ Up to date. ' }), 'Everyone on the PHP and IOP list is marked, every absence has a reason, and every group note (present and absent) is signed. ' + counts + '.');
-  return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:#7c2d12' },
+  return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:var(--watch)' },
     $$('b', { text: 'Not up to date yet. ' }), 'Still open:',
     $$('ul', { style: 'margin:6px 0 0 18px;padding:0' }, todo.map(t => $$('li', {}, t.text + ' ', $$('span', { style: 'color:var(--text2)', text: '· ' + t.who })))));
 }

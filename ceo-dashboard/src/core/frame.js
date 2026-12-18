@@ -1,6 +1,6 @@
 
 // ---------- the dashboard page (on LightningStep's robots.txt page, opened at #ceo/...) ----------
-const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [] };
+const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [], themeBtn: null, helpBtn: null };
 const PAGES = [
   { id: 'home', name: 'Home', icon: 'home', period: true },
   { id: 'today', name: "Today's check-in", icon: 'today' },
@@ -32,11 +32,15 @@ function buildFrame() {
     const fav = document.createElement('link'); fav.rel = 'icon'; fav.type = 'image/svg+xml'; fav.href = 'data:image/svg+xml,' + encodeURIComponent(STAR_ICON_SVG); document.head.append(fav);
   }
   document.head.append($$('style', {}, CSS));
+  applyTheme(); watchTheme();
   document.body.innerHTML = ''; document.body.removeAttribute('style');
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn refresh', type: 'button', 'aria-label': 'Refresh', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), $$('span', { cls: 'lbl', text: 'Refresh' }));
-  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh);
+  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleTheme });
+  APP.helpBtn = $$('button', { cls: 'ibtn help', type: 'button', 'aria-label': 'Take the tour', title: 'Take the tour', onclick: startTour }, svgIcon(ICON.help, 20));
+  applyTheme();
+  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.helpBtn);
   APP.nav = $$('nav', { cls: 'side', 'aria-label': 'Dashboard pages' });
   APP.main = $$('main', { id: 'ceo-main' });
   APP.tabs = $$('nav', { cls: 'tabs', 'aria-label': 'Main pages' });
@@ -88,7 +92,8 @@ async function route() {
     await boot(); paintNav();
     const box = $$('div'); await RENDER[APP.page](box);
     if (me !== ROUTE_N) return;
-    APP.main.innerHTML = ''; APP.main.append(box); stamp(); window.scrollTo(0, 0);
+    APP.main.innerHTML = ''; APP.main.append(box); stamp(); if (!TOUR.on) window.scrollTo(0, 0);
+    maybeStartTour();
   } catch (e) { if (me === ROUTE_N) showError(e); console.error(e); }
 }
 const RENDER = {};

@@ -68,7 +68,7 @@ function groupCheckStatus(G, isToday) {
   if (!n.sessions) return $$('div', { cls: 'info' }, $$('b', { text: 'No PHP or IOP group session in LightningStep for this day. ' }), 'Without one there are no group marks, absence reasons or group notes. Connie (or whoever ran group) makes the session in LightningStep.');
   if (isToday || !G.finished) return $$('div', { cls: 'info' }, $$('b', { text: isToday ? 'Group is today. ' : 'This day isn’t over yet in Arkansas. ' }), 'So far: ' + counts + '. Absences and reasons fill in as Christy marks them; notes are checked once the day is over. Tamara’s Morning check finishes the day the next weekday morning.');
   if (G.upToDate) return $$('div', { cls: 'info', style: 'background:var(--okBg);border-color:var(--ok);color:var(--ok)' }, $$('b', { text: '✓ Up to date. ' }), 'Everyone on the PHP and IOP list is marked, every absence has a reason, and every group note (present and absent) is signed. ' + counts + '.');
-  return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:#7c2d12' },
+  return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:var(--watch)' },
     $$('b', { text: 'Not up to date yet. ' }), 'Still open:',
     $$('ul', { style: 'margin:6px 0 0 18px;padding:0' }, todo.map(t => $$('li', {}, t.text + ' ', $$('span', { style: 'color:var(--text2)', text: '· ' + t.who })))));
 }

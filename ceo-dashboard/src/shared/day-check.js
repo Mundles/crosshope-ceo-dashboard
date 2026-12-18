@@ -44,7 +44,8 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
       const notes = presents.map(x => x.note);
       const note = !presents.length ? (absentRow ? 'absent in group' : rows.length ? 'not marked in group' : 'not in the session')
         : notes.includes('unsigned') ? 'unsigned' : notes.includes('unread') ? 'unread' : notes.includes('signed') ? 'signed' : notes[0];
-      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: note === 'not marked in group', noSession: note === 'not in the session',
+      // While the day is still going, not being marked in group yet is normal; it counts once the day is over.
+      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: finished && note === 'not marked in group', noSession: finished && note === 'not in the session',
         noteOpen: finished && note === 'unsigned', unread: finished && note === 'unread' });
       return;
     }

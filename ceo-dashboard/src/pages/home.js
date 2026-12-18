@@ -68,7 +68,7 @@ RENDER.home = async box => {
   if (!eye.children.length) eye.append(clear);
   box.append($$('div', { cls: 'grid2' },
     $$('section', { cls: 'card' }, $$('div', { cls: 'hrow' }, $$('h2', { text: D.M.name + ', day by day' }), $$('div', { cls: 'legend' }, $$('span', {}, $$('i', { style: 'background:var(--blue)' }), 'Attended'), $$('span', {}, $$('i', { style: 'background:var(--grey)' }), 'On the census'))), dayChart(D.SM, D.M), $$('p', { cls: 'note', text: (weekdaysBetween(D.M.from, D.M.to).length > 13 ? 'Top number: attended. Point at a day to see the census too.' : 'Top number: attended / on the census.') + ' Weekends are left out: nobody attends on a weekend.' + (D.SM.closed.length ? ' Closed: ' + closedLine(D.SM.closed) + '.' : '') })),
-    $$('section', { cls: 'card' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
+    $$('section', { cls: 'card', id: 'ceo-eye' }, $$('h2', { text: 'Needs your eye', style: 'margin-bottom:12px' }), eye)));
   // payer table + quick buttons
   const payRows = S.byPayer;
   box.append($$('div', { cls: 'grid2' },

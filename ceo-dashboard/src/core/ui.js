@@ -20,6 +20,9 @@ const ICON = {
   back: '<path d="M15 18l-6-6 6-6"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.3"/><path d="M12 17.6v.01"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
 // CrossHope's dark horizontal logo from crosshopetreatment.com (crosshopedarkfinal.png, 462x104), on white, shrunk to 355x80 WebP (sharp at 40 px tall).
@@ -165,6 +168,42 @@ table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0
 .mkchip.ok{color:var(--ok);background:var(--okBg)}.mkchip.watch{color:var(--watch);background:var(--watchBg)}.mkchip.info{color:#374151;background:var(--hover)}button.mkchip{font-family:inherit;font-size:13px;line-height:1.4;margin:0;min-height:0;cursor:pointer}button.mkchip:hover{border-color:currentColor}
 .ck{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.ck.ok{color:var(--ok);font-weight:600}.ck.part{color:var(--watch)}
 #malky h2{display:flex;gap:8px;align-items:center}#malky h2 svg{color:var(--ok)}
+/* 0.8.0: icon buttons in the top bar (light/dark, the tour) */
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:999px;cursor:pointer;padding:0;flex:none}
+.ibtn:hover{background:var(--hover)}
+@media (max-width:430px){.top .upd{display:none}}
+/* 0.8.0: bigger tap targets on a phone (sort buttons in table headers, Malky chips, check boxes) */
+@media (max-width:760px){table.t thead th button{min-height:40px;padding:8px 0}button.mkchip{min-height:40px;padding:8px 14px}.form label.c{min-height:40px}.form label.c input{width:22px;height:22px}}
+/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Printing is always light. */
+html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#4A5A75}
+html[data-theme="dark"] .btn,html[data-theme="dark"] .box,html[data-theme="dark"] .pills button,html[data-theme="dark"] .tabs,html[data-theme="dark"] body.sheet nav.side{background:var(--card)}
+html[data-theme="dark"] .seg button{color:var(--text2)}html[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--card);color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+html[data-theme="dark"] nav.side a{color:var(--text)}html[data-theme="dark"] nav.side a:hover{background:var(--hover)}html[data-theme="dark"] nav.side a[aria-current="page"]{color:var(--blue)}
+html[data-theme="dark"] .info{color:#C9D6FF}html[data-theme="dark"] .st.info,html[data-theme="dark"] .mkchip.info,html[data-theme="dark"] .cmp.flat .m,html[data-theme="dark"] .cmp.same .m{color:var(--text2)}
+html[data-theme="dark"] .form .h,html[data-theme="dark"] .box .d{color:var(--text)}html[data-theme="dark"] .tabs a,html[data-theme="dark"] .tabs button{color:var(--text2)}html[data-theme="dark"] .tabs [aria-current="page"]{color:var(--blue)}
+html[data-theme="dark"] .toast{background:#E6EAF1;color:#0E1522}
+html[data-theme="dark"] table.t tbody th{background:var(--card)}html[data-theme="dark"] table.t tbody tr:hover td,html[data-theme="dark"] table.t tbody tr:hover th{background:var(--hover)}
+html[data-theme="dark"] .brand img{background:#fff;border-radius:8px;padding:2px 8px;box-sizing:content-box}
+html[data-theme="dark"] .tile.dark{border-color:#2D4A78}
+html[data-theme="dark"] .chart .shut{background:var(--soft)}
+html[data-theme="dark"] .board .bhead img{background:#fff;border-radius:8px;padding:4px 10px;box-sizing:content-box}
+html[data-theme="dark"] .scrim{background:rgba(0,0,0,.55)}
+html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="dark"] .board .bhead{border-bottom-color:#36528A}
+@media print{html[data-theme="dark"]{color-scheme:light;--bg:#fff;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}html[data-theme="dark"] .brand img,html[data-theme="dark"] .board .bhead img{background:none;padding:0}html[data-theme="dark"] .info{color:#1E3A8A}}
+/* 0.8.0: the tour. A lit-up box around the feature, a card with an arrow that points at it. */
+.tour-block{position:fixed;inset:0;z-index:90;background:transparent}
+.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;transition:all .18s ease;outline:2px solid #fff;outline-offset:0}
+.tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
+.tour-card p{margin:0 0 14px;color:var(--text2)}
+.tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}
+.tour-card .tour-x:hover{background:var(--hover)}
+.tour-card .tour-row{display:flex;align-items:center;gap:8px}.tour-card .tour-n{font-size:12.5px;color:var(--text2);margin-right:auto}
+.tour-card .btn{min-height:40px}
+.tour-arrow{position:absolute;width:16px;height:16px;background:var(--card);transform:rotate(45deg);border-radius:3px}
+.tour-dots{display:flex;gap:5px;margin:0 0 12px}.tour-dots i{width:7px;height:7px;border-radius:9px;background:var(--line2)}.tour-dots i.on{background:var(--blue);width:18px}
+@media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 @media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 

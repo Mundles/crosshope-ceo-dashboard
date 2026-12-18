@@ -28,6 +28,7 @@ const PARTS = [
   'core/ui.js',                   // look and building blocks
   'core/malky-ui.js',             // Malky's sheet on the pages (web app only)
   'core/frame.js',                // the dashboard page: top bar, menu, pages, address
+  'core/tour.js',                 // light and dark, and the first-visit tour (0.8.0)
   'pages/home.js',
   'pages/today.js',
   'pages/attendance.js',
