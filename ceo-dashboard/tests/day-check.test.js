@@ -30,7 +30,7 @@ test('finished day: present, absent with reasons, discharged and notes', () => {
   const G = C.groupCheckBoard(enrolled, attended, check, dcs, { day: '2026-12-15', finished: true });
   assert.deepStrictEqual(G.PHP.present.map(x => x.name), ['Bram Wicklow', 'Olive Pinecrest']);
   const bram = G.PHP.present.find(x => x.name === 'Bram Wicklow');
-  assert.strictEqual(bram.note, 'none'); assert.strictEqual(bram.noteOpen, true); // attended at check-in, no group note
+  assert.strictEqual(bram.notInGroup, true); assert.strictEqual(bram.noteOpen, false); // attended at check-in, not marked in group: Christy's
   assert.strictEqual(G.PHP.present.find(x => x.name === 'Olive Pinecrest').noteOpen, false);
   const rex = G.PHP.absent.find(x => x.name === 'Rex Hollowell');
   assert.strictEqual(rex.kindWord, 'Excused'); assert.strictEqual(rex.reason, 'Hospital'); assert.strictEqual(rex.noReason, false);
@@ -43,10 +43,10 @@ test('finished day: present, absent with reasons, discharged and notes', () => {
   const hugo = G.IOP.present.find(x => x.name === 'Hugo Ferncastle');
   assert.strictEqual(hugo.groupSaysAbsent, true, 'marked attended, but the group says absent');
   assert.strictEqual(G.IOP.absent.find(x => x.name === 'Tilly Ashgrove').otherList, true);
-  assert.strictEqual(G.n.noReason, 1); assert.strictEqual(G.n.notesOpen, 3); assert.strictEqual(G.n.groupSaysAbsent, 1); assert.strictEqual(G.n.notMarked, 0);
+  assert.strictEqual(G.n.noReason, 1); assert.strictEqual(G.n.notesOpen, 2); assert.strictEqual(G.n.groupSaysAbsent, 1); assert.strictEqual(G.n.notMarked, 0); assert.strictEqual(G.n.otherList, 1);
   assert.strictEqual(G.upToDate, false);
   const todo = C.groupCheckTodo(G).map(t => t.text + ' | ' + t.who);
-  assert.deepStrictEqual(todo, ['1 absence with no reason | Christy or Tamara', '1 person marked attended but absent in group | Christy', '3 group notes not written or signed yet | Connie']);
+  assert.deepStrictEqual(todo, ['1 absence with no reason | Christy or Tamara', '1 person marked attended but absent in group | Christy', '1 person attended but not marked present in group (no note yet) | Christy', '1 reason that doesn’t match the excused or not-excused mark | Christy', '2 group notes not written or signed yet | Connie']);
   assert.strictEqual(hugo.noteOpen, false, 'absent in group is Christy\'s, not a note for Connie');
   assert.strictEqual(mabel.noteOpen, true, 'an unsigned absence note counts too');
 });
@@ -108,13 +108,43 @@ test('in the group but on neither list; unread notes; duplicate sessions prefer 
   const G = C.groupCheckBoard(e, a, k, [], { day: '2026-12-15', finished: true });
   assert.deepStrictEqual(G.IOP.notOnList.map(x => x.name + ' ' + x.mark), ['Bram Wicklow excused', 'Tilly Ashgrove present']);
   assert.strictEqual(G.n.presentNotOnList, 1);
-  assert.strictEqual(G.IOP.present[0].note, 'signed');
+  assert.strictEqual(G.IOP.present[0].note, 'unsigned', 'two sessions: an unsigned present note still counts');
   const pia = G.IOP.absent[0];
   assert.strictEqual(pia.unread, true); assert.strictEqual(pia.noReason, false);
-  assert.deepStrictEqual(C.groupCheckTodo(G).map(t => t.who), ['check in LightningStep', 'press Refresh']);
+  assert.deepStrictEqual(C.groupCheckTodo(G).map(t => t.text.replace(/^\d+ /, '') + ' | ' + t.who), ['group note not written or signed yet | Connie', 'IOP group sessions that day (one each is normal) | check in LightningStep', 'person present in group but not on the census list | check in LightningStep', 'note or name couldn’t be read | press Refresh']);
 });
 
 test('today, as the server sees it: present notes are not judged', () => {
   const G = C.groupCheckBoard([], [{ name: 'Lantern, Pia', program: 'IOP' }], { finished: false, sessions: { PHP: 0, IOP: 1 }, rows: [{ program: 'IOP', name: 'Pia Lantern', mark: 'present', note: 'not read' }] }, [], { day: '2026-12-17', finished: false });
   assert.strictEqual(G.n.notesOpen, 0); assert.strictEqual(G.n.unread, 0);
+});
+
+test('two sessions that day never show Up to date (review, 18 Dec)', () => {
+  const a = [{ name: 'Pinecrest, Olive', program: 'PHP' }];
+  const k1 = { sessions: { PHP: 2, IOP: 0 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'signed' }, { program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'unsigned' }] };
+  const G1 = C.groupCheckBoard([], a, k1, [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(G1.upToDate, false); assert.strictEqual(G1.n.notesOpen, 1);
+  const k2 = { sessions: { PHP: 2, IOP: 0 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'signed' }, { program: 'PHP', name: 'Olive Pinecrest', mark: 'excused', note: 'unsigned' }] };
+  const G2 = C.groupCheckBoard([], a, k2, [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(G2.upToDate, false);
+  assert.ok(C.groupCheckTodo(G2).some(t => /2 PHP group sessions/.test(t.text)));
+});
+
+test('a reason from the other list keeps the day open', () => {
+  const e = [{ name: 'Ashgrove, Tilly', program: 'IOP' }];
+  const G = C.groupCheckBoard(e, [], { sessions: { PHP: 0, IOP: 1 }, rows: [{ program: 'IOP', name: 'Tilly Ashgrove', mark: 'excused', note: 'signed', reason: 'No call, no show', otherList: true }] }, [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(G.upToDate, false);
+});
+
+test('attended but not in the group session at all', () => {
+  const G = C.groupCheckBoard([], [{ name: 'Wicklow, Bram', program: 'PHP' }], { sessions: { PHP: 1, IOP: 0 }, rows: [] }, [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(G.PHP.present[0].noSession, true); assert.strictEqual(G.upToDate, false);
+  assert.deepStrictEqual(C.groupCheckTodo(G).map(t => t.who), ['check in LightningStep']);
+});
+
+test('today is the clinic\'s date (Central time)', () => {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const d = C.today0();
+  assert.strictEqual(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), p);
+  assert.strictEqual(d.getHours(), 0);
 });

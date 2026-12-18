@@ -9,7 +9,10 @@ const parseDate = s => { s = stripTags(s); let m = s.match(/(\d{1,2})\/(\d{1,2})
 const toIso = s => { const d = parseDate(s); return d ? isoD(d) : ''; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dayDiff = (a, b) => Math.round((a - b) / 864e5);
-const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+// The clinic's date (Central time) as a local-midnight Date (0.7.0). The clinic, the web app's server and the connector
+// all count days in Central time, so someone reading in New York just after midnight still sees the clinic's day.
+const CLINIC_TZ = 'America/Chicago';
+const today0 = () => { try { const p = new Intl.DateTimeFormat('en-CA', { timeZone: CLINIC_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number); if (p.length === 3 && p.every(Number.isFinite)) return new Date(p[0], p[1] - 1, p[2]); } catch (e) { /* no time zone data */ } const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const isWeekday = d => d.getDay() !== 0 && d.getDay() !== 6;
 const prevWeekday = d => { let x = addDays(d, -1); while (!isWeekday(x)) x = addDays(x, -1); return x; };
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));

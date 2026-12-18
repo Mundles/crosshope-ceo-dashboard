@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.7.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line.
+// @version      0.7.1
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere).
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
@@ -45,7 +45,10 @@ const parseDate = s => { s = stripTags(s); let m = s.match(/(\d{1,2})\/(\d{1,2})
 const toIso = s => { const d = parseDate(s); return d ? isoD(d) : ''; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dayDiff = (a, b) => Math.round((a - b) / 864e5);
-const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+// The clinic's date (Central time) as a local-midnight Date (0.7.0). The clinic, the web app's server and the connector
+// all count days in Central time, so someone reading in New York just after midnight still sees the clinic's day.
+const CLINIC_TZ = 'America/Chicago';
+const today0 = () => { try { const p = new Intl.DateTimeFormat('en-CA', { timeZone: CLINIC_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number); if (p.length === 3 && p.every(Number.isFinite)) return new Date(p[0], p[1] - 1, p[2]); } catch (e) { /* no time zone data */ } const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const isWeekday = d => d.getDay() !== 0 && d.getDay() !== 6;
 const prevWeekday = d => { let x = addDays(d, -1); while (!isWeekday(x)) x = addDays(x, -1); return x; };
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
@@ -634,11 +637,15 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
     if ((keyNames.get(r.program + '|' + k) || 0) > 1 || rows.some(x => x.sameName)) { P.sameName.push({ name }); return; }
     const absentRow = rows.find(x => x.mark === 'excused' || x.mark === 'unexcused');
     const presents = rows.filter(x => x.mark === 'present');
-    const presentRow = presents.find(x => x.note === 'signed') || presents[0];
     if (attKeys.has(r.program + '|' + k)) {
-      // Marked attended. The note is the present one; with none, the day has no group note at all.
-      const note = presentRow ? presentRow.note : 'none', groupSaysAbsent = !!absentRow && !presentRow;
-      P.present.push({ name, note, groupSaysAbsent, noteOpen: finished && !groupSaysAbsent && (note === 'unsigned' || note === 'none'), unread: finished && note === 'unread' });
+      // Marked attended. With two sessions that day, any unsigned or unreadable present note counts (the day is also
+      // flagged for its second session). No present row: marked absent in group (Christy), in the group but not marked
+      // there (Christy marks present, which starts the note), or not in the group session at all (check LightningStep).
+      const notes = presents.map(x => x.note);
+      const note = !presents.length ? (absentRow ? 'absent in group' : rows.length ? 'not marked in group' : 'not in the session')
+        : notes.includes('unsigned') ? 'unsigned' : notes.includes('unread') ? 'unread' : notes.includes('signed') ? 'signed' : notes[0];
+      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: note === 'not marked in group', noSession: note === 'not in the session',
+        noteOpen: finished && note === 'unsigned', unread: finished && note === 'unread' });
       return;
     }
     if (absentRow) {
@@ -662,10 +669,12 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
     notesOpen: all('present').filter(x => x.noteOpen).length + all('absent').filter(x => x.noteOpen).length,
     unread: all('present').filter(x => x.unread).length + all('absent').filter(x => x.unread).length + unreadNames,
     groupSaysAbsent: all('present').filter(x => x.groupSaysAbsent).length,
+    notInGroup: all('present').filter(x => x.notInGroup).length, noSession: all('present').filter(x => x.noSession).length,
+    dupSessions: ['PHP', 'IOP'].filter(p => out[p].sessions > 1).map(p => out[p].sessions + ' ' + p),
     sameName: all('sameName').length, presentNotOnList: all('notOnList').filter(x => x.mark === 'present').length, notOnList: all('notOnList').length,
     sessions: out.PHP.sessions + out.IOP.sessions
   };
-  const upToDate = finished && !n.notMarked && !n.noReason && !n.notesOpen && !n.groupSaysAbsent && !n.unread && !n.sameName && !n.presentNotOnList;
+  const upToDate = finished && !n.notMarked && !n.noReason && !n.notesOpen && !n.groupSaysAbsent && !n.notInGroup && !n.noSession && !n.unread && !n.sameName && !n.presentNotOnList && !n.otherList && !n.dupSessions.length;
   return { PHP: out.PHP, IOP: out.IOP, n, finished, upToDate, day };
 }
 // What's still open on a day, in words, with who does it. Empty when nothing is open.
@@ -674,7 +683,11 @@ function groupCheckTodo(b) {
   if (n.notMarked) L.push({ text: s(n.notMarked, 'person not marked', 'people not marked'), who: 'Tamara (Morning check)' });
   if (n.noReason) L.push({ text: s(n.noReason, 'absence with no reason', 'absences with no reason'), who: 'Christy or Tamara' });
   if (n.groupSaysAbsent) L.push({ text: s(n.groupSaysAbsent, 'person marked attended but absent in group', 'people marked attended but absent in group'), who: 'Christy' });
+  if (n.notInGroup) L.push({ text: s(n.notInGroup, 'person attended but not marked present in group (no note yet)', 'people attended but not marked present in group (no note yet)'), who: 'Christy' });
+  if (n.otherList) L.push({ text: s(n.otherList, 'reason that doesn’t match the excused or not-excused mark', 'reasons that don’t match the excused or not-excused mark'), who: 'Christy' });
   if (b.finished && n.notesOpen) L.push({ text: s(n.notesOpen, 'group note not written or signed yet', 'group notes not written or signed yet'), who: 'Connie' });
+  if (n.noSession) L.push({ text: s(n.noSession, 'person attended but not in the group session', 'people attended but not in the group session'), who: 'check in LightningStep' });
+  if (n.dupSessions.length) L.push({ text: n.dupSessions.join(' and ') + ' group sessions that day (one each is normal)', who: 'check in LightningStep' });
   if (n.presentNotOnList) L.push({ text: s(n.presentNotOnList, 'person present in group but not on the census list', 'people present in group but not on the census list'), who: 'check in LightningStep' });
   if (n.sameName) L.push({ text: s(n.sameName, 'name shared by two people', 'names shared by two people'), who: 'check in LightningStep' });
   if (n.unread) L.push({ text: s(n.unread, 'note or name couldn’t be read', 'notes or names couldn’t be read'), who: 'press Refresh' });
@@ -683,7 +696,7 @@ function groupCheckTodo(b) {
 
 // ---------- node tests stop here (everything below needs a browser page) ----------
 if (IN_NODE) {
-  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS, priorRange, finishedPart, cmpWords, spanLabel, boardFigures, boardVal, boardChange, boardDir, boardText, malkyCheck, malkyNameMap, malkyNameScore, payerFamily, jaroWinkler, groupCheckBoard, groupCheckTodo };
+  module.exports = { periodRange, summarize, groupRows, buildReport, checkInBoard, fullName, nameKey, isTestName, payerLabel, monthPieces, weekdaysBetween, xlsxBytes, csvText, crc32, zipStore, toIso, parseDate, prevWeekday, mondayOf, isoD, fromIso, groupLabel, holidayName, holidaysOf, closedLine, clinicProgram, payerType, ageGroup, censusStats, censusTodayStats, stayStats, stayAvgFor, CLINIC_PROGRAMS, priorRange, finishedPart, cmpWords, spanLabel, boardFigures, boardVal, boardChange, boardDir, boardText, malkyCheck, malkyNameMap, malkyNameScore, payerFamily, jaroWinkler, groupCheckBoard, groupCheckTodo, today0 };
   return;
 }
 
@@ -1405,7 +1418,7 @@ RENDER.today = async box => {
   const totalOn = ['PHP', 'IOP'].reduce((a, p) => a + B[p].marked.length + B[p].open.length, 0), totalMarked = B.PHP.marked.length + B.IOP.marked.length;
   box.append($$('div', { cls: 'tiles' },
     tile('Marked present', fmtN(totalMarked), 'of ' + totalOn + ' on the PHP and IOP list', true),
-    tile('Not marked yet', fmtN(totalOn - totalMarked), hol && !totalMarked ? 'Clinic closed, ' + hol : isToday ? 'Absent, or not marked yet' : 'Absent, or never marked'),
+    APP.notMarkedTile = tile('Not marked yet', fmtN(totalOn - totalMarked), hol && !totalMarked ? 'Clinic closed, ' + hol : isToday ? 'Absent, or not marked yet' : 'Absent, or never marked'),
     tile('PHP', B.PHP.marked.length + ' of ' + (B.PHP.marked.length + B.PHP.open.length), 'marked present'),
     tile('IOP', B.IOP.marked.length + ' of ' + (B.IOP.marked.length + B.IOP.open.length), 'marked present')));
   const listCard = prog => { const b = B[prog]; return $$('section', { cls: 'card' }, $$('h2', { text: prog, style: 'margin-bottom:8px' }),
@@ -1425,12 +1438,19 @@ RENDER.today = async box => {
 function fillGroupCheck(gcBox, grid, gcNote, day, pick, todayIso) {
   const myRoute = ROUTE_N, isToday = pick === todayIso;
   gcBox.append($$('p', { cls: 'note', text: 'Checking the group sessions for absences, reasons and notes…' }));
-  Promise.all([dayCheck(pick), discharges(pick, [nextWeekdayIso(pick), todayIso].sort()[0])]).then(([chk, dcs]) => {
+  Promise.allSettled([dayCheck(pick), discharges(pick, [nextWeekdayIso(pick), todayIso].sort()[0])]).then(([c1, c2]) => {
     if (myRoute !== ROUTE_N) return;
+    if (c1.status === 'rejected') throw c1.reason;
+    const chk = c1.value, dcs = c2.status === 'fulfilled' ? c2.value : [];
     gcBox.textContent = '';
     if (!chk || chk.problem) { CACHE.delete('daycheck:' + pick); gcBox.append($$('div', { cls: 'info', text: 'Couldn’t check the group sessions: ' + ((chk && chk.problem) || 'no answer') + ' The lists below are from the Attendance page only.' })); return; }
     const G = groupCheckBoard(day.enrolled, day.attended, chk, dcs, { day: pick, finished: !!chk.finished });
+    // A day that wasn't over yet is kept only 3 minutes in this tab, so the next morning shows the finished day.
+    if (!chk.finished) setTimeout(() => { CACHE.delete('daycheck:' + pick); CACHE.delete('day:' + pick); [...CACHE.keys()].filter(k => k.startsWith('dc:' + pick + ':')).forEach(k => CACHE.delete(k)); }, 3 * 60e3);
     gcBox.append(groupCheckStatus(G, isToday));
+    if (c2.status === 'rejected') gcBox.append($$('p', { cls: 'note', text: 'The discharge list didn’t load, so anyone discharged shows as not marked. Press Refresh to try again.' }));
+    const nt = APP.notMarkedTile;
+    if (nt && nt.isConnected) nt.replaceWith(tile('Not marked', fmtN(G.n.notMarked), G.n.absent + ' absent' + (G.n.discharged ? ', ' + G.n.discharged + ' discharged' : '') + ' (see below)'));
     grid.replaceWith($$('div', { cls: 'grid2e' }, groupCheckCard(G, 'PHP', isToday), groupCheckCard(G, 'IOP', isToday)));
     gcNote.textContent = '"Absent" comes from the group session marks: Excused or Not excused, with the reason Christy or Tamara picked on the absence note. "Not marked" means nobody marked the person present or absent. On a finished day, "note not signed" means the group note isn’t written and signed yet. Read only: the dashboard never changes LightningStep.' + (pick < '2026-12-17' ? ' Absence reasons started Dec 17, 2026, so earlier absences show "Not given".' : '');
   }).catch(err => {
@@ -1444,7 +1464,7 @@ function groupCheckStatus(G, isToday) {
   const n = G.n, todo = groupCheckTodo(G);
   const counts = n.absent + ' absent' + (n.discharged ? ', ' + n.discharged + ' discharged' : '') + ', ' + n.notMarked + ' not marked' + (n.sameName ? ', ' + n.sameName + ' with a shared name' : '');
   if (!n.sessions) return $$('div', { cls: 'info' }, $$('b', { text: 'No PHP or IOP group session in LightningStep for this day. ' }), 'Without one there are no group marks, absence reasons or group notes. Connie (or whoever ran group) makes the session in LightningStep.');
-  if (isToday) return $$('div', { cls: 'info' }, $$('b', { text: 'Group is today. ' }), 'So far: ' + counts + '. Absences and reasons fill in as Christy marks them; notes are checked once the day is over. Tamara’s Morning check finishes the day tomorrow morning.');
+  if (isToday || !G.finished) return $$('div', { cls: 'info' }, $$('b', { text: isToday ? 'Group is today. ' : 'This day isn’t over yet in Arkansas. ' }), 'So far: ' + counts + '. Absences and reasons fill in as Christy marks them; notes are checked once the day is over. Tamara’s Morning check finishes the day the next weekday morning.');
   if (G.upToDate) return $$('div', { cls: 'info', style: 'background:var(--okBg);border-color:var(--ok);color:var(--ok)' }, $$('b', { text: '✓ Up to date. ' }), 'Everyone on the PHP and IOP list is marked, every absence has a reason, and every group note (present and absent) is signed. ' + counts + '.');
   return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:#7c2d12' },
     $$('b', { text: 'Not up to date yet. ' }), 'Still open:',
@@ -1454,7 +1474,8 @@ function groupCheckCard(G, prog, isToday) {
   const b = G[prog];
   const head = (kind, word, count, first) => $$('div', { style: 'display:flex;gap:8px;align-items:center' + (first ? '' : ';margin-top:12px') }, status(kind, word), $$('b', { text: String(count) }));
   const small = (t, warn) => $$('span', { cls: warn ? 'warn' : '', style: warn ? 'font-weight:600' : 'color:var(--text2)', text: t });
-  const presentLi = x => $$('li', {}, x.name, x.groupSaysAbsent ? small(' · group says absent', true) : null, x.noteOpen ? small(x.note === 'none' ? ' · no group note' : x.note === 'unread' ? ' · note couldn’t be read' : ' · note not signed', true) : null);
+  const presentLi = x => $$('li', {}, x.name, x.groupSaysAbsent ? small(' · group says absent', true) : null, x.notInGroup ? small(' · not marked present in group, so no note yet', true) : null,
+    x.noSession ? small(' · not in the group session', true) : null, x.noteOpen ? small(' · note not signed', true) : null, x.unread ? small(' · note couldn’t be read', true) : null);
   const absentLi = x => $$('li', {}, x.name, small(' · ' + x.kindWord + ': '), x.noReason || x.unread ? small(x.reason, true) : small(x.reason), x.otherList ? small(' (that reason belongs to the other list: check the mark)', true) : null, x.noteOpen ? small(' · note not signed', true) : null);
   const left = $$('div', {}, head('ok', 'Marked present', b.present.length, true), b.present.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.present.map(presentLi)) : $$('p', { cls: 'note', text: 'Nobody marked present.' }));
   const right = $$('div', {},

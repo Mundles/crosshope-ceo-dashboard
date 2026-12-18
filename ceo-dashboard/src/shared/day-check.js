@@ -37,11 +37,15 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
     if ((keyNames.get(r.program + '|' + k) || 0) > 1 || rows.some(x => x.sameName)) { P.sameName.push({ name }); return; }
     const absentRow = rows.find(x => x.mark === 'excused' || x.mark === 'unexcused');
     const presents = rows.filter(x => x.mark === 'present');
-    const presentRow = presents.find(x => x.note === 'signed') || presents[0];
     if (attKeys.has(r.program + '|' + k)) {
-      // Marked attended. The note is the present one; with none, the day has no group note at all.
-      const note = presentRow ? presentRow.note : 'none', groupSaysAbsent = !!absentRow && !presentRow;
-      P.present.push({ name, note, groupSaysAbsent, noteOpen: finished && !groupSaysAbsent && (note === 'unsigned' || note === 'none'), unread: finished && note === 'unread' });
+      // Marked attended. With two sessions that day, any unsigned or unreadable present note counts (the day is also
+      // flagged for its second session). No present row: marked absent in group (Christy), in the group but not marked
+      // there (Christy marks present, which starts the note), or not in the group session at all (check LightningStep).
+      const notes = presents.map(x => x.note);
+      const note = !presents.length ? (absentRow ? 'absent in group' : rows.length ? 'not marked in group' : 'not in the session')
+        : notes.includes('unsigned') ? 'unsigned' : notes.includes('unread') ? 'unread' : notes.includes('signed') ? 'signed' : notes[0];
+      P.present.push({ name, note, groupSaysAbsent: note === 'absent in group', notInGroup: note === 'not marked in group', noSession: note === 'not in the session',
+        noteOpen: finished && note === 'unsigned', unread: finished && note === 'unread' });
       return;
     }
     if (absentRow) {
@@ -65,10 +69,12 @@ function groupCheckBoard(enrolled, attended, check, dcs, opts) {
     notesOpen: all('present').filter(x => x.noteOpen).length + all('absent').filter(x => x.noteOpen).length,
     unread: all('present').filter(x => x.unread).length + all('absent').filter(x => x.unread).length + unreadNames,
     groupSaysAbsent: all('present').filter(x => x.groupSaysAbsent).length,
+    notInGroup: all('present').filter(x => x.notInGroup).length, noSession: all('present').filter(x => x.noSession).length,
+    dupSessions: ['PHP', 'IOP'].filter(p => out[p].sessions > 1).map(p => out[p].sessions + ' ' + p),
     sameName: all('sameName').length, presentNotOnList: all('notOnList').filter(x => x.mark === 'present').length, notOnList: all('notOnList').length,
     sessions: out.PHP.sessions + out.IOP.sessions
   };
-  const upToDate = finished && !n.notMarked && !n.noReason && !n.notesOpen && !n.groupSaysAbsent && !n.unread && !n.sameName && !n.presentNotOnList;
+  const upToDate = finished && !n.notMarked && !n.noReason && !n.notesOpen && !n.groupSaysAbsent && !n.notInGroup && !n.noSession && !n.unread && !n.sameName && !n.presentNotOnList && !n.otherList && !n.dupSessions.length;
   return { PHP: out.PHP, IOP: out.IOP, n, finished, upToDate, day };
 }
 // What's still open on a day, in words, with who does it. Empty when nothing is open.
@@ -77,7 +83,11 @@ function groupCheckTodo(b) {
   if (n.notMarked) L.push({ text: s(n.notMarked, 'person not marked', 'people not marked'), who: 'Tamara (Morning check)' });
   if (n.noReason) L.push({ text: s(n.noReason, 'absence with no reason', 'absences with no reason'), who: 'Christy or Tamara' });
   if (n.groupSaysAbsent) L.push({ text: s(n.groupSaysAbsent, 'person marked attended but absent in group', 'people marked attended but absent in group'), who: 'Christy' });
+  if (n.notInGroup) L.push({ text: s(n.notInGroup, 'person attended but not marked present in group (no note yet)', 'people attended but not marked present in group (no note yet)'), who: 'Christy' });
+  if (n.otherList) L.push({ text: s(n.otherList, 'reason that doesn’t match the excused or not-excused mark', 'reasons that don’t match the excused or not-excused mark'), who: 'Christy' });
   if (b.finished && n.notesOpen) L.push({ text: s(n.notesOpen, 'group note not written or signed yet', 'group notes not written or signed yet'), who: 'Connie' });
+  if (n.noSession) L.push({ text: s(n.noSession, 'person attended but not in the group session', 'people attended but not in the group session'), who: 'check in LightningStep' });
+  if (n.dupSessions.length) L.push({ text: n.dupSessions.join(' and ') + ' group sessions that day (one each is normal)', who: 'check in LightningStep' });
   if (n.presentNotOnList) L.push({ text: s(n.presentNotOnList, 'person present in group but not on the census list', 'people present in group but not on the census list'), who: 'check in LightningStep' });
   if (n.sameName) L.push({ text: s(n.sameName, 'name shared by two people', 'names shared by two people'), who: 'check in LightningStep' });
   if (n.unread) L.push({ text: s(n.unread, 'note or name couldn’t be read', 'notes or names couldn’t be read'), who: 'press Refresh' });
