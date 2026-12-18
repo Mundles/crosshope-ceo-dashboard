@@ -37,7 +37,7 @@ function buildFrame() {
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn refresh', type: 'button', 'aria-label': 'Refresh', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), $$('span', { cls: 'lbl', text: 'Refresh' }));
-  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleTheme });
+  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleThemeMenu });
   APP.helpBtn = $$('button', { cls: 'ibtn help', type: 'button', 'aria-label': 'Take the tour', title: 'Take the tour', onclick: startTour }, svgIcon(ICON.help, 20));
   applyTheme();
   const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.helpBtn);
@@ -84,6 +84,8 @@ function showError(e) {
 let ROUTE_N = 0;
 async function route() {
   const h = parseHash(); APP.page = h.page; APP.params = h.params; if (h.period) APP.period = h.period;
+  if (TOUR.on && APP.page !== 'home') endTour(true); // the browser's Back (or a link) left Home mid-tour
+  closeThemeMenu(false);
   APP.timers.forEach(t => clearInterval(t)); APP.timers = [];
   const me = ++ROUTE_N; const page = PAGES.find(p => p.id === APP.page); toggleSheet(false);
   paintSeg(!!page.period); paintNav();

@@ -22,6 +22,8 @@ const ICON = {
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  system: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.3"/><path d="M12 17.6v.01"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
@@ -35,7 +37,7 @@ const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 a{color:var(--blue)}a:hover{color:var(--blueH)}
-button,input,select{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}input[type=date],input[type=text],select{background-color:var(--card);color:var(--text)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:40px;width:auto}
@@ -45,7 +47,7 @@ button,input,select{font:inherit;color:inherit}
 .seg button{border:0;border-radius:7px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:#374151}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .upd{font-size:13px;color:var(--text2);white-space:nowrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:#fff;color:var(--text);border-radius:8px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:8px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:var(--hover);color:var(--text)}.btn[disabled]{opacity:.5;cursor:default}
 .btn.main{background:var(--blue);border-color:var(--blue);color:#fff}.btn.main:hover{background:var(--blueH);color:#fff}
 .btn.soft{border-color:var(--blueLine);color:var(--blue)}.btn.soft:hover{background:var(--blueBg)}
@@ -111,7 +113,7 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .plist{list-style:none;margin:8px 0 0;padding:0;columns:2;column-gap:20px}.plist li{padding:5px 0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:14px}
 .boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.box{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:left;background:#fff;cursor:pointer;display:block;width:100%}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:left;background:var(--card);cursor:pointer;display:block;width:100%}
 .box:hover{background:var(--soft)}.box[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--blue)}
 .box .n{font-size:26px;font-weight:700;margin-top:6px}.box .d{font-size:14px;color:#374151}
 .form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
@@ -120,7 +122,7 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .form input[type=date],.form input[type=text],.form select{font-size:14px;padding:8px;border:1px solid var(--line2);border-radius:8px;min-height:40px}
 .form label.c{display:flex;gap:8px;align-items:center;font-size:14px}.form label.c input{width:18px;height:18px}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
-.pills button{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;min-height:32px;cursor:pointer}
+.pills button{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:5px 11px;font-size:12px;min-height:32px;cursor:pointer}
 .pills button[aria-pressed="true"]{border-color:var(--blue);background:var(--blueBg);color:var(--blue)}
 .splits button{border-radius:8px;font-size:14px;font-weight:600;padding:8px 12px;min-height:40px}
 .toast{position:fixed;right:16px;bottom:16px;z-index:70;background:var(--text);color:#fff;border-radius:10px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px rgba(16,24,40,.2);max-width:420px}
@@ -137,10 +139,10 @@ table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weigh
 .top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:2px}.top .seg button{flex:1 1 0;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0}
 .top .upd{font-size:12px}.top .btn.refresh{min-height:40px;padding:8px 10px}.top .btn.refresh .lbl{display:none}
 nav.side{display:none}
-body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
+body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
 body.sheet nav.side a{min-height:48px}
 body.sheet .scrim{display:block;position:fixed;inset:0;background:rgba(17,24,39,.35);z-index:35}
-.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .tabs a,.tabs button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:0;border-radius:10px;background:none;color:#4B5563;font-size:11.5px;font-weight:600;text-decoration:none;cursor:pointer}
 .tabs [aria-current="page"]{color:var(--blue);background:var(--blueBg)}
 main{padding:16px 12px calc(92px + env(safe-area-inset-bottom))}
@@ -171,12 +173,26 @@ table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0
 /* 0.8.0: icon buttons in the top bar (light/dark, the tour) */
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:999px;cursor:pointer;padding:0;flex:none}
 .ibtn:hover{background:var(--hover)}
+/* 0.8.0: the appearance menu under the moon/sun button: Match this device, Light, Dark. */
+.thmenu{position:fixed;z-index:60;width:248px;max-width:calc(100vw - 16px);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.18);padding:6px}
+.thmenu .thhead{font-size:12px;font-weight:600;color:var(--text2);padding:6px 10px 6px}
+.thmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:var(--text);border-radius:8px;font-size:14px;font-family:inherit;cursor:pointer;text-align:left}
+.thmenu button:hover{background:var(--hover)}.thmenu button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.thmenu button[aria-checked="true"]{color:var(--blue);font-weight:600;background:var(--blueBg)}
+.thmenu .l{flex:1;display:flex;flex-direction:column;line-height:1.25}.thmenu .s{font-size:12px;color:var(--text2);font-weight:400;margin-top:2px}.thmenu .ck{width:16px;display:inline-flex}
+.ibtn[aria-expanded="true"]{background:var(--blueBg);border-color:var(--blueLine);color:var(--blue)}
 @media (max-width:430px){.top .upd{display:none}}
 /* 0.8.0: bigger tap targets on a phone (sort buttons in table headers, Malky chips, check boxes) */
 @media (max-width:760px){table.t thead th button{min-height:40px;padding:8px 0}button.mkchip{min-height:40px;padding:8px 14px}.form label.c{min-height:40px}.form label.c input{width:22px;height:22px}}
-/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Printing is always light. */
-html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#4A5A75}
-html[data-theme="dark"] .btn,html[data-theme="dark"] .box,html[data-theme="dark"] .pills button,html[data-theme="dark"] .tabs,html[data-theme="dark"] body.sheet nav.side{background:var(--card)}
+/* 0.8.0: tablets and small laptops. The top bar stays one tidy row from 980 px up; below that the date buttons get
+   their own row, as on a phone. */
+@media (min-width:761px) and (max-width:1199px){.brand .chip{display:none}.top{gap:10px;padding:10px 16px}.top .btn.refresh{padding:8px 10px}.top .btn.refresh .lbl{display:none}}
+@media (min-width:761px) and (max-width:979px){.top .seg{order:10;flex:1 1 100%}.top .seg button{flex:1 1 0}}
+/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Screen only, so printing is always light. */
+@media screen{
+html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#6B7A95;--st-cq:#5B8CFF;--st-den:#F87171;--st-era:#9CA3AF}
+html[data-theme="dark"] .btn.main{background:#2F5BD3;border-color:#2F5BD3;color:#fff}html[data-theme="dark"] .btn.main:hover{background:#3E6BE6;border-color:#3E6BE6;color:#fff}
+html[data-theme="dark"] .tour-card{box-shadow:0 0 0 1px var(--line2),0 18px 50px rgba(0,0,0,.6)}html[data-theme="dark"] input[type=date],html[data-theme="dark"] input[type=text],html[data-theme="dark"] select{background-color:var(--soft);border-color:var(--line2)}html[data-theme="dark"] .thmenu{border-color:var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.6)}
 html[data-theme="dark"] .seg button{color:var(--text2)}html[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--card);color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.5)}
 html[data-theme="dark"] nav.side a{color:var(--text)}html[data-theme="dark"] nav.side a:hover{background:var(--hover)}html[data-theme="dark"] nav.side a[aria-current="page"]{color:var(--blue)}
 html[data-theme="dark"] .info{color:#C9D6FF}html[data-theme="dark"] .st.info,html[data-theme="dark"] .mkchip.info,html[data-theme="dark"] .cmp.flat .m,html[data-theme="dark"] .cmp.same .m{color:var(--text2)}
@@ -189,12 +205,12 @@ html[data-theme="dark"] .chart .shut{background:var(--soft)}
 html[data-theme="dark"] .board .bhead img{background:#fff;border-radius:8px;padding:4px 10px;box-sizing:content-box}
 html[data-theme="dark"] .scrim{background:rgba(0,0,0,.55)}
 html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="dark"] .board .bhead{border-bottom-color:#36528A}
-@media print{html[data-theme="dark"]{color-scheme:light;--bg:#fff;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}html[data-theme="dark"] .brand img,html[data-theme="dark"] .board .bhead img{background:none;padding:0}html[data-theme="dark"] .info{color:#1E3A8A}}
+}
 /* 0.8.0: the tour. A lit-up box around the feature, a card with an arrow that points at it. */
 .tour-block{position:fixed;inset:0;z-index:90;background:transparent}
-.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;transition:all .18s ease;outline:2px solid #fff;outline-offset:0}
+.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;outline:2px solid #fff;outline-offset:0}
 .tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
-.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5;max-height:calc(100vh - 24px);overflow:auto}
 .tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
 .tour-card p{margin:0 0 14px;color:var(--text2)}
 .tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}
@@ -203,8 +219,8 @@ html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="
 .tour-card .btn{min-height:40px}
 .tour-arrow{position:absolute;width:16px;height:16px;background:var(--card);transform:rotate(45deg);border-radius:3px}
 .tour-dots{display:flex;gap:5px;margin:0 0 12px}.tour-dots i{width:7px;height:7px;border-radius:9px;background:var(--line2)}.tour-dots i.on{background:var(--blue);width:18px}
-@media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
-@media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
+
+@media print{.tabs,.scrim,.thmenu,.ibtn{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
 function toast(t, ms) { const el = $$('div', { cls: 'toast', role: 'status', text: t }); document.body.append(el); setTimeout(() => el.remove(), ms || 2800); }

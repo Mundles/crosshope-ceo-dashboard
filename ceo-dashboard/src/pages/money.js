@@ -2,12 +2,12 @@
 // ---------- Money and follow-through ----------
 // Billing lists are LightningStep's own dashboard lists. Amounts are billed amounts, not what payers will pay.
 const STAGES = [
-  { id: 'cq', label: 'Approved, no claim yet', means: 'Charges approved but not put on a claim', amt: r => numOf(r.formattedtotal || r.total), dos: r => r.servicedate, color: '#1D4ED8', link: '/financialdashboard/chargesdashboard' },
+  { id: 'cq', label: 'Approved, no claim yet', means: 'Charges approved but not put on a claim', amt: r => numOf(r.formattedtotal || r.total), dos: r => r.servicedate, color: 'var(--st-cq,#1D4ED8)', link: '/financialdashboard/chargesdashboard' },
   { id: 'inp', label: 'Sent, waiting on the payer', means: 'Claims at the payer, not paid yet (open balance)', amt: r => numOf(r.rawbalance), dos: r => r.formattedstartdate, color: '#60A5FA', link: '/claimsdashboard' },
   { id: 'dra', label: 'Drafts, not sent', means: 'Claims built but not sent yet', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#F59E0B', link: '/claimsdashboard' },
   { id: 'rej', label: 'Rejected', means: 'Claims the payer turned back; they need a fix', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#EA580C', link: '/claimsdashboard' },
-  { id: 'den', label: 'Denied', means: 'The payer said no: appeal, correct or write off', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#B91C1C', link: '/claimsdashboard' },
-  { id: 'era', label: 'Payments not applied', means: 'Money received, not matched to claims yet (all locations)', amt: r => numOf(r.unappliedamount), dos: r => r.checkdate, color: '#6B7280', link: '/financialdashboard/paymentsdashboard' }
+  { id: 'den', label: 'Denied', means: 'The payer said no: appeal, correct or write off', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: 'var(--st-den,#B91C1C)', link: '/claimsdashboard' },
+  { id: 'era', label: 'Payments not applied', means: 'Money received, not matched to claims yet (all locations)', amt: r => numOf(r.unappliedamount), dos: r => r.checkdate, color: 'var(--st-era,#6B7280)', link: '/financialdashboard/paymentsdashboard' }
 ];
 const BUCKETS = [[0, 30, '0 to 30 days'], [31, 60, '31 to 60'], [61, 90, '61 to 90'], [91, 180, '91 to 180'], [181, 1e9, 'Over 180']];
 RENDER.money = async box => {

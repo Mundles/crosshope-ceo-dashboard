@@ -119,6 +119,20 @@ test('today, as the server sees it: present notes are not judged', () => {
   assert.strictEqual(G.n.notesOpen, 0); assert.strictEqual(G.n.unread, 0);
 });
 
+test('a day still going: not marked in group or not in the session yet is normal (0.8.0)', () => {
+  const a = [{ name: 'Lantern, Pia', program: 'IOP' }, { name: 'Wicklow, Bram', program: 'IOP' }, { name: 'Ashgrove, Tilly', program: 'IOP' }];
+  const k = { finished: false, sessions: { PHP: 0, IOP: 1 }, rows: [{ program: 'IOP', name: 'Pia Lantern', mark: 'none', note: 'none' }, { program: 'IOP', name: 'Tilly Ashgrove', mark: 'excused', note: 'unsigned', reason: 'Work' }] };
+  const G = C.groupCheckBoard([], a, k, [], { day: '2026-12-17', finished: false });
+  const by = n => G.IOP.present.find(x => x.name === n);
+  assert.strictEqual(by('Pia Lantern').note, 'not marked in group'); assert.strictEqual(by('Pia Lantern').notInGroup, false);
+  assert.strictEqual(by('Bram Wicklow').note, 'not in the session'); assert.strictEqual(by('Bram Wicklow').noSession, false);
+  assert.strictEqual(by('Tilly Ashgrove').groupSaysAbsent, true, 'absent in group still counts while the day is going');
+  assert.strictEqual(G.n.notInGroup, 0); assert.strictEqual(G.n.noSession, 0); assert.strictEqual(G.n.groupSaysAbsent, 1);
+  assert.strictEqual(G.upToDate, false);
+  const F = C.groupCheckBoard([], a, Object.assign({}, k, { finished: true }), [], { day: '2026-12-15', finished: true });
+  assert.strictEqual(F.n.notInGroup, 1); assert.strictEqual(F.n.noSession, 1);
+});
+
 test('two sessions that day never show Up to date (review, 18 Dec)', () => {
   const a = [{ name: 'Pinecrest, Olive', program: 'PHP' }];
   const k1 = { sessions: { PHP: 2, IOP: 0 }, rows: [{ program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'signed' }, { program: 'PHP', name: 'Olive Pinecrest', mark: 'present', note: 'unsigned' }] };

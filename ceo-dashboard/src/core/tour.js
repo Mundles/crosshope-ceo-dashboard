@@ -5,20 +5,80 @@
 // Two settings are kept in this browser only (localStorage), never patient data: the light/dark choice and whether
 // the tour was seen. With no choice made, the page follows the phone's or computer's own light/dark setting.
 const THEME_KEY = 'ceoDashTheme', TOUR_KEY = 'ceoDashTourSeen', TOUR_VERSION = '1';
+const MEMO = {}; // when the browser blocks storage, the choice still lasts this visit
 const store = {
-  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage off: the choice lasts this visit only */ } }
+  get: k => { let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; } return v != null ? v : (k in MEMO ? MEMO[k] : null); },
+  set: (k, v) => { MEMO[k] = v; try { localStorage.setItem(k, v); } catch (e) { /* storage off: MEMO keeps it */ } }
 };
 const darkQuery = () => { try { return window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { return null; } };
-function themeNow() { const s = store.get(THEME_KEY); if (s === 'dark' || s === 'light') return s; const q = darkQuery(); return q && q.matches ? 'dark' : 'light'; }
+// Three choices (Mendy, 18 Dec): match the phone or computer (the default), always light, or always dark.
+const THEME_CHOICES = [
+  { v: 'system', label: 'Match this device', icon: 'system' },
+  { v: 'light', label: 'Light', icon: 'sun' },
+  { v: 'dark', label: 'Dark', icon: 'moon' }
+];
+function themePref() { const s = store.get(THEME_KEY); return s === 'dark' || s === 'light' ? s : 'system'; }
+const deviceDark = () => { const q = darkQuery(); return !!(q && q.matches); };
+function themeNow() { const p = themePref(); return p === 'system' ? (deviceDark() ? 'dark' : 'light') : p; }
 function applyTheme() {
   const t = themeNow(); document.documentElement.setAttribute('data-theme', t);
   if (WEB) { let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'theme-color'); document.head.append(m); } m.setAttribute('content', t === 'dark' ? '#162033' : '#FFFFFF'); }
+  // The button shows the choice in force: a screen for Match this device, the sun for Light, the moon for Dark.
   const b = APP.themeBtn;
-  if (b) { b.textContent = ''; b.append(svgIcon(t === 'dark' ? ICON.sun : ICON.moon, 18)); const w = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', w); b.title = w; }
+  if (b) {
+    const p = themePref(), c = THEME_CHOICES.find(x => x.v === p);
+    b.textContent = ''; b.append(svgIcon(ICON[c.icon], 18));
+    const w = 'Appearance: ' + c.label + (p === 'system' ? ' (' + t + ' now)' : '');
+    b.setAttribute('aria-label', w); b.title = w; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', THEME_MENU.el ? 'true' : 'false');
+  }
+  if (THEME_MENU.el) paintThemeMenu(true);
 }
-function toggleTheme() { store.set(THEME_KEY, themeNow() === 'dark' ? 'light' : 'dark'); applyTheme(); if (TOUR.on) tourPlace(); }
-function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.addEventListener('change', () => { if (!store.get(THEME_KEY)) applyTheme(); }); }
+function setTheme(v) { store.set(THEME_KEY, v); applyTheme(); if (TOUR.on) tourPlace(); }
+function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.addEventListener('change', () => { if (themePref() === 'system' || THEME_MENU.el) applyTheme(); }); }
+
+// The appearance menu: opens under the button; Esc, a tap outside or a choice closes it; up and down arrows move.
+const THEME_MENU = { el: null };
+function toggleThemeMenu() { if (THEME_MENU.el) closeThemeMenu(true); else openThemeMenu(); }
+function openThemeMenu() {
+  if (THEME_MENU.el || !APP.themeBtn) return;
+  THEME_MENU.el = $$('div', { cls: 'thmenu', role: 'menu', 'aria-label': 'Appearance' });
+  paintThemeMenu(); document.body.append(THEME_MENU.el); placeThemeMenu();
+  APP.themeBtn.setAttribute('aria-expanded', 'true');
+  const cur = THEME_MENU.el.querySelector('[aria-checked="true"]'); if (cur) cur.focus({ preventScroll: true });
+  document.addEventListener('pointerdown', themeMenuOutside, true); document.addEventListener('keydown', themeMenuKey, true);
+  window.addEventListener('resize', placeThemeMenu); window.addEventListener('scroll', placeThemeMenu, true);
+}
+function paintThemeMenu(keepFocus) {
+  const m = THEME_MENU.el; if (!m) return;
+  const p = themePref(), had = keepFocus && m.contains(document.activeElement) ? document.activeElement.dataset.v : null;
+  m.textContent = '';
+  m.append($$('div', { cls: 'thhead', 'aria-hidden': 'true', text: 'Appearance' }));
+  THEME_CHOICES.forEach(c => m.append($$('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(c.v === p), 'data-v': c.v, onclick: () => { setTheme(c.v); closeThemeMenu(true); } },
+    svgIcon(ICON[c.icon], 18), $$('span', { cls: 'l' }, c.label, c.v === 'system' ? $$('span', { cls: 's', text: 'Your device is on ' + (deviceDark() ? 'dark' : 'light') }) : null),
+    $$('span', { cls: 'ck', 'aria-hidden': 'true' }, c.v === p ? svgIcon(ICON.check, 16) : null))));
+  if (had) { const f = m.querySelector('[data-v="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+}
+function placeThemeMenu() {
+  const m = THEME_MENU.el, b = APP.themeBtn; if (!m || !b) return;
+  const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = m.offsetWidth;
+  m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.left = Math.round(Math.max(8, Math.min(vw - w - 8, r.right - w))) + 'px';
+}
+function closeThemeMenu(focusBtn) {
+  if (!THEME_MENU.el) return;
+  THEME_MENU.el.remove(); THEME_MENU.el = null;
+  document.removeEventListener('pointerdown', themeMenuOutside, true); document.removeEventListener('keydown', themeMenuKey, true);
+  window.removeEventListener('resize', placeThemeMenu); window.removeEventListener('scroll', placeThemeMenu, true);
+  if (APP.themeBtn) { APP.themeBtn.setAttribute('aria-expanded', 'false'); if (focusBtn) APP.themeBtn.focus({ preventScroll: true }); }
+}
+function themeMenuOutside(e) { const m = THEME_MENU.el, b = APP.themeBtn; if (m && !m.contains(e.target) && !(b && b.contains(e.target))) closeThemeMenu(false); }
+function themeMenuKey(e) {
+  const m = THEME_MENU.el; if (!m) return;
+  const items = [...m.querySelectorAll('button')], k = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeThemeMenu(true); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; items[(k + d + items.length) % items.length].focus(); }
+  else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+  else if (e.key === 'Tab') closeThemeMenu(false);
+}
 
 // ----- the tour -----
 const isPhone = () => window.matchMedia('(max-width:760px)').matches;
@@ -39,51 +99,67 @@ const TOUR_STOPS = [
   { title: 'Board summary and reports', el: () => (isPhone() ? document.querySelector('.tabs .more') : navLink('board')),
     text: () => isPhone() ? 'Under More: the Board summary (a month against the month before, ready to print or email), Money, and Build a report with Excel.' : 'A month against the month before, ready to print or email. Build a report, just below, makes any report with Excel and CSV.' },
   { title: 'Refresh', el: () => document.querySelector('.top .refresh'), text: 'Each page loads fresh from LightningStep when you open it. Refresh pulls everything again.' },
-  { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap the moon for dark mode, the sun for light. Your choice stays on this device.' },
+  { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap here for Light, Dark, or Match this device to follow your phone’s or computer’s own setting. Your choice stays on this device.' },
   { title: 'See this again anytime', el: () => APP.helpBtn, text: 'Tap the question mark to go through this tour again.' }
 ];
-const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false };
+const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false, run: 0, inert: [], ro: null, rt: 0 };
 const tourSeen = () => store.get(TOUR_KEY) === TOUR_VERSION;
 function waitFor(f, ms) {
   return new Promise(res => { const t0 = Date.now(); (function tick() { let v = null; try { v = f(); } catch (e) { v = null; } if (v || Date.now() - t0 > ms) return res(v || null); setTimeout(tick, 150); })(); });
 }
 // First visit: start once Home has drawn. Any page: the question mark starts it (it opens Home first).
-function maybeStartTour() { if (TOUR.offered || TOUR.on || tourSeen() || APP.page !== 'home') return; TOUR.offered = true; setTimeout(() => { if (APP.page === 'home') startTour(); }, 700); }
+function maybeStartTour() { if (TOUR.offered || TOUR.on || tourSeen() || APP.page !== 'home') return; TOUR.offered = true; setTimeout(() => { if (APP.page === 'home' && !TOUR.on && !tourSeen()) startTour(); }, 700); }
 async function startTour() {
   if (TOUR.on) return;
-  TOUR.on = true; toggleSheet(false);
+  const run = ++TOUR.run; TOUR.on = true; toggleSheet(false); closeThemeMenu(false);
   if (APP.page !== 'home') go('home', { p: APP.period });
-  const ready = await waitFor(() => (APP.page === 'home' && shown(document.querySelector('#ceo-main .tiles')) ? true : null), 25000);
-  if (!ready) { TOUR.on = false; toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
+  const ready = await waitFor(() => (run !== TOUR.run || APP.page === 'home' && shown(document.querySelector('#ceo-main .tiles')) ? true : null), 25000);
+  if (run !== TOUR.run) return;
+  // She moved to another page (or Home couldn't load) while it waited: don't build the tour there.
+  if (!ready || APP.page !== 'home') { TOUR.on = false; if (!ready) toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
   window.scrollTo(0, 0);
-  // Malky's line fills in a moment after the tiles; give it a few seconds, then leave its stop out if it isn't there.
-  if (WEB) await waitFor(() => document.querySelector('#ceo-main .tiles .mk.ok'), 6000);
-  TOUR.stops = TOUR_STOPS.filter(s => !s.el || shown(s.el()));
+  // Malky's line fills in a moment after the tiles. Keep its stop while it's still loading; tourShow skips it then if
+  // it didn't turn green. Every other stop needs its feature on screen now.
+  TOUR.stops = TOUR_STOPS.filter(s => !s.el || shown(s.el()) || (s.optional && WEB && document.querySelector('#ceo-main .tiles .mk.wait')));
   const hole = $$('div', { cls: 'tour-hole none' }), arrow = $$('div', { cls: 'tour-arrow', 'aria-hidden': 'true' });
-  const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title' });
+  const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title', 'aria-describedby': 'tour-text' });
   const block = $$('div', { cls: 'tour-block', 'aria-hidden': 'true', onclick: e => e.stopPropagation() });
   TOUR.box = { hole, arrow, card, block };
   document.body.append(block, hole, card);
-  window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  // The page behind the card can't be reached with Tab or clicks while the tour is open.
+  TOUR.inert = [document.querySelector('header.top'), document.querySelector('.wrap'), document.querySelector('nav.tabs')].filter(Boolean);
+  TOUR.inert.forEach(n => { n.inert = true; });
+  window.addEventListener('resize', tourResize); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  // Numbers filling in can move the feature: keep the lit box and the card on it.
+  try { TOUR.ro = new ResizeObserver(() => requestAnimationFrame(tourPlace)); TOUR.ro.observe(APP.main); } catch (e) { TOUR.ro = null; }
   tourShow(0);
 }
+// A rotated phone or a resized window can change which feature a stop points at (the side menu or the bottom tabs):
+// find it again, with its words, once the size settles.
+function tourResize() { tourPlace(); clearTimeout(TOUR.rt); TOUR.rt = setTimeout(() => { if (TOUR.on) tourShow(TOUR.i, 0, true); }, 250); }
 function tourKey(e) {
   if (!TOUR.on) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(TOUR.i + 1); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(TOUR.i - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(TOUR.i + 1, 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(TOUR.i - 1, -1); }
 }
-function endTour() {
-  store.set(TOUR_KEY, TOUR_VERSION);
+function endTour(quiet) {
+  if (TOUR.box) store.set(TOUR_KEY, TOUR_VERSION); // seen once a card has shown; a tour cut off while loading isn't
+  TOUR.run++;
   if (TOUR.box) Object.values(TOUR.box).forEach(n => n.remove());
-  window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true); document.removeEventListener('keydown', tourKey, true);
+  TOUR.inert.forEach(n => { n.inert = false; }); TOUR.inert = [];
+  if (TOUR.ro) { TOUR.ro.disconnect(); TOUR.ro = null; } clearTimeout(TOUR.rt);
+  window.removeEventListener('resize', tourResize); window.removeEventListener('scroll', tourPlace, true); document.removeEventListener('keydown', tourKey, true);
   TOUR.on = false; TOUR.box = null; TOUR.el = null;
-  if (APP.helpBtn) APP.helpBtn.focus();
+  if (!quiet && APP.helpBtn) APP.helpBtn.focus();
 }
-function tourShow(i) {
-  if (!TOUR.on) return;
+function tourShow(i, dir, again) {
+  if (!TOUR.on || !TOUR.box) return;
   if (i < 0) i = 0;
   if (i >= TOUR.stops.length) return endTour();
+  // The Malky stop is kept while its line loads; leave it out now if the line didn't turn green.
+  const st = TOUR.stops[i];
+  if (st.optional && !shown(st.el())) { TOUR.stops.splice(i, 1); return tourShow(dir < 0 ? i - 1 : i, dir, again); }
   TOUR.i = i; const s = TOUR.stops[i]; const n = TOUR.stops.length;
   let el = s.el ? s.el() : null; if (el && !shown(el)) el = null;
   TOUR.el = el;
@@ -96,11 +172,11 @@ function tourShow(i) {
   const { card, arrow } = TOUR.box; card.textContent = '';
   const last = i === n - 1;
   const dots = $$('div', { cls: 'tour-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, k) => $$('i', { cls: k === i ? 'on' : '' })));
-  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1) }, last ? 'Done' : 'Next');
-  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: endTour }, '×'),
-    $$('h3', { id: 'tour-title', text: s.title }), $$('p', { text: textOf(s.text) }), dots,
-    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: endTour }, 'Skip'), next));
-  tourPlace(); next.focus({ preventScroll: true });
+  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1, 1) }, last ? 'Done' : 'Next');
+  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: () => endTour() }, '×'),
+    $$('div', { 'aria-live': 'polite' }, $$('h3', { id: 'tour-title', text: s.title }), $$('p', { id: 'tour-text', text: textOf(s.text) })), dots,
+    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1, -1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: () => endTour() }, 'Skip'), next));
+  tourPlace(); if (!again || !card.contains(document.activeElement)) next.focus({ preventScroll: true });
 }
 // Puts the lit-up box on the feature and the card beside it, with the arrow on the card's edge lined up with the
 // feature's middle. Tries below, above, right, left, in that order, and keeps the card on screen.

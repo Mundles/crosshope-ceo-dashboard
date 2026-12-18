@@ -2,7 +2,7 @@
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
 // @version      0.8.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere). 0.8.0: a moon/sun switch for dark and light (follows the device until picked), a short tour with arrows on the first visit and a question-mark button to see it again, and bigger tap targets on a phone.
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere). 0.8.0: an Appearance menu (Match this device, Light, Dark) with a dark mode for every page (printing stays light), a short tour with arrows on the first visit and a question-mark button to see it again, a top bar that fits tablets, and bigger tap targets on a phone.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -896,6 +896,8 @@ const ICON = {
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  system: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 4.3"/><path d="M12 17.6v.01"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
 };
@@ -909,7 +911,7 @@ const CSS = `
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 a{color:var(--blue)}a:hover{color:var(--blueH)}
-button,input,select{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}input[type=date],input[type=text],select{background-color:var(--card);color:var(--text)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand img{height:40px;width:auto}
@@ -919,7 +921,7 @@ button,input,select{font:inherit;color:inherit}
 .seg button{border:0;border-radius:7px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:#374151}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .upd{font-size:13px;color:var(--text2);white-space:nowrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:#fff;color:var(--text);border-radius:8px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:8px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:var(--hover);color:var(--text)}.btn[disabled]{opacity:.5;cursor:default}
 .btn.main{background:var(--blue);border-color:var(--blue);color:#fff}.btn.main:hover{background:var(--blueH);color:#fff}
 .btn.soft{border-color:var(--blueLine);color:var(--blue)}.btn.soft:hover{background:var(--blueBg)}
@@ -985,7 +987,7 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .plist{list-style:none;margin:8px 0 0;padding:0;columns:2;column-gap:20px}.plist li{padding:5px 0;border-bottom:1px solid var(--line);break-inside:avoid;font-size:14px}
 .boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.box{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:left;background:#fff;cursor:pointer;display:block;width:100%}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:left;background:var(--card);cursor:pointer;display:block;width:100%}
 .box:hover{background:var(--soft)}.box[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--blue)}
 .box .n{font-size:26px;font-weight:700;margin-top:6px}.box .d{font-size:14px;color:#374151}
 .form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
@@ -994,7 +996,7 @@ table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .form input[type=date],.form input[type=text],.form select{font-size:14px;padding:8px;border:1px solid var(--line2);border-radius:8px;min-height:40px}
 .form label.c{display:flex;gap:8px;align-items:center;font-size:14px}.form label.c input{width:18px;height:18px}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
-.pills button{border:1px solid var(--line2);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;min-height:32px;cursor:pointer}
+.pills button{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:5px 11px;font-size:12px;min-height:32px;cursor:pointer}
 .pills button[aria-pressed="true"]{border-color:var(--blue);background:var(--blueBg);color:var(--blue)}
 .splits button{border-radius:8px;font-size:14px;font-weight:600;padding:8px 12px;min-height:40px}
 .toast{position:fixed;right:16px;bottom:16px;z-index:70;background:var(--text);color:#fff;border-radius:10px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px rgba(16,24,40,.2);max-width:420px}
@@ -1011,10 +1013,10 @@ table.t td.chg{white-space:nowrap}table.t td.chg.good{color:var(--ok);font-weigh
 .top .seg{order:10;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:2px}.top .seg button{flex:1 1 0;padding:8px 2px;font-size:13px;white-space:nowrap;min-width:0}
 .top .upd{font-size:12px}.top .btn.refresh{min-height:40px;padding:8px 10px}.top .btn.refresh .lbl{display:none}
 nav.side{display:none}
-body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
+body.sheet nav.side{display:flex;position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:40;max-width:none;max-height:72vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.18);padding:14px 12px}
 body.sheet nav.side a{min-height:48px}
 body.sheet .scrim{display:block;position:fixed;inset:0;background:rgba(17,24,39,.35);z-index:35}
-.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .tabs a,.tabs button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:0;border-radius:10px;background:none;color:#4B5563;font-size:11.5px;font-weight:600;text-decoration:none;cursor:pointer}
 .tabs [aria-current="page"]{color:var(--blue);background:var(--blueBg)}
 main{padding:16px 12px calc(92px + env(safe-area-inset-bottom))}
@@ -1045,12 +1047,26 @@ table.t thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:1px 0 0
 /* 0.8.0: icon buttons in the top bar (light/dark, the tour) */
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:999px;cursor:pointer;padding:0;flex:none}
 .ibtn:hover{background:var(--hover)}
+/* 0.8.0: the appearance menu under the moon/sun button: Match this device, Light, Dark. */
+.thmenu{position:fixed;z-index:60;width:248px;max-width:calc(100vw - 16px);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.18);padding:6px}
+.thmenu .thhead{font-size:12px;font-weight:600;color:var(--text2);padding:6px 10px 6px}
+.thmenu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:var(--text);border-radius:8px;font-size:14px;font-family:inherit;cursor:pointer;text-align:left}
+.thmenu button:hover{background:var(--hover)}.thmenu button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.thmenu button[aria-checked="true"]{color:var(--blue);font-weight:600;background:var(--blueBg)}
+.thmenu .l{flex:1;display:flex;flex-direction:column;line-height:1.25}.thmenu .s{font-size:12px;color:var(--text2);font-weight:400;margin-top:2px}.thmenu .ck{width:16px;display:inline-flex}
+.ibtn[aria-expanded="true"]{background:var(--blueBg);border-color:var(--blueLine);color:var(--blue)}
 @media (max-width:430px){.top .upd{display:none}}
 /* 0.8.0: bigger tap targets on a phone (sort buttons in table headers, Malky chips, check boxes) */
 @media (max-width:760px){table.t thead th button{min-height:40px;padding:8px 0}button.mkchip{min-height:40px;padding:8px 14px}.form label.c{min-height:40px}.form label.c input{width:22px;height:22px}}
-/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Printing is always light. */
-html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#4A5A75}
-html[data-theme="dark"] .btn,html[data-theme="dark"] .box,html[data-theme="dark"] .pills button,html[data-theme="dark"] .tabs,html[data-theme="dark"] body.sheet nav.side{background:var(--card)}
+/* 0.8.0: tablets and small laptops. The top bar stays one tidy row from 980 px up; below that the date buttons get
+   their own row, as on a phone. */
+@media (min-width:761px) and (max-width:1199px){.brand .chip{display:none}.top{gap:10px;padding:10px 16px}.top .btn.refresh{padding:8px 10px}.top .btn.refresh .lbl{display:none}}
+@media (min-width:761px) and (max-width:979px){.top .seg{order:10;flex:1 1 100%}.top .seg button{flex:1 1 0}}
+/* 0.8.0: dark mode. The same variables, darker; the few fixed colors follow. Screen only, so printing is always light. */
+@media screen{
+html[data-theme="dark"]{color-scheme:dark;--bg:#0E1522;--card:#162033;--soft:#1A2538;--hover:#223049;--text:#E6EAF1;--text2:#A6B1C4;--line:#29374F;--line2:#3B4B67;--blue:#86A8FF;--blueH:#A9C1FF;--blueBg:#1B2B4B;--blueLine:#36528A;--navy:#1E3A63;--need:#FDBA8C;--needBg:#3A2318;--watch:#FCD34D;--watchBg:#372B0F;--ok:#5EE0C6;--okBg:#0F2E2B;--grey:#6B7A95;--st-cq:#5B8CFF;--st-den:#F87171;--st-era:#9CA3AF}
+html[data-theme="dark"] .btn.main{background:#2F5BD3;border-color:#2F5BD3;color:#fff}html[data-theme="dark"] .btn.main:hover{background:#3E6BE6;border-color:#3E6BE6;color:#fff}
+html[data-theme="dark"] .tour-card{box-shadow:0 0 0 1px var(--line2),0 18px 50px rgba(0,0,0,.6)}html[data-theme="dark"] input[type=date],html[data-theme="dark"] input[type=text],html[data-theme="dark"] select{background-color:var(--soft);border-color:var(--line2)}html[data-theme="dark"] .thmenu{border-color:var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.6)}
 html[data-theme="dark"] .seg button{color:var(--text2)}html[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--card);color:var(--blue);box-shadow:0 1px 2px rgba(0,0,0,.5)}
 html[data-theme="dark"] nav.side a{color:var(--text)}html[data-theme="dark"] nav.side a:hover{background:var(--hover)}html[data-theme="dark"] nav.side a[aria-current="page"]{color:var(--blue)}
 html[data-theme="dark"] .info{color:#C9D6FF}html[data-theme="dark"] .st.info,html[data-theme="dark"] .mkchip.info,html[data-theme="dark"] .cmp.flat .m,html[data-theme="dark"] .cmp.same .m{color:var(--text2)}
@@ -1063,12 +1079,12 @@ html[data-theme="dark"] .chart .shut{background:var(--soft)}
 html[data-theme="dark"] .board .bhead img{background:#fff;border-radius:8px;padding:4px 10px;box-sizing:content-box}
 html[data-theme="dark"] .scrim{background:rgba(0,0,0,.55)}
 html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="dark"] .board .bhead{border-bottom-color:#36528A}
-@media print{html[data-theme="dark"]{color-scheme:light;--bg:#fff;--card:#fff;--soft:#F9FAFB;--hover:#F3F4F6;--text:#111827;--text2:#4B5563;--line:#E5E7EB;--line2:#D1D5DB;--blue:#1D4ED8;--blueBg:#EEF2FF;--blueLine:#C7D2FE;--navy:#1E3557;--need:#9A3412;--needBg:#FFF1EA;--watch:#92400E;--watchBg:#FEF3C7;--ok:#0F766E;--okBg:#E6F6F3;--grey:#CBD5E1}html[data-theme="dark"] .brand img,html[data-theme="dark"] .board .bhead img{background:none;padding:0}html[data-theme="dark"] .info{color:#1E3A8A}}
+}
 /* 0.8.0: the tour. A lit-up box around the feature, a card with an arrow that points at it. */
 .tour-block{position:fixed;inset:0;z-index:90;background:transparent}
-.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;transition:all .18s ease;outline:2px solid #fff;outline-offset:0}
+.tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;outline:2px solid #fff;outline-offset:0}
 .tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
-.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5;max-height:calc(100vh - 24px);overflow:auto}
 .tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
 .tour-card p{margin:0 0 14px;color:var(--text2)}
 .tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}
@@ -1077,8 +1093,8 @@ html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="
 .tour-card .btn{min-height:40px}
 .tour-arrow{position:absolute;width:16px;height:16px;background:var(--card);transform:rotate(45deg);border-radius:3px}
 .tour-dots{display:flex;gap:5px;margin:0 0 12px}.tour-dots i{width:7px;height:7px;border-radius:9px;background:var(--line2)}.tour-dots i.on{background:var(--blue);width:18px}
-@media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
-@media print{.tabs,.scrim{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
+
+@media print{.tabs,.scrim,.thmenu,.ibtn{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
 function toast(t, ms) { const el = $$('div', { cls: 'toast', role: 'status', text: t }); document.body.append(el); setTimeout(() => el.remove(), ms || 2800); }
@@ -1257,7 +1273,7 @@ function buildFrame() {
   APP.seg = $$('div', { cls: 'seg', role: 'group', 'aria-label': 'Time period' });
   APP.upd = $$('span', { cls: 'upd' });
   const refresh = $$('button', { cls: 'btn refresh', type: 'button', 'aria-label': 'Refresh', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), $$('span', { cls: 'lbl', text: 'Refresh' }));
-  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleTheme });
+  APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleThemeMenu });
   APP.helpBtn = $$('button', { cls: 'ibtn help', type: 'button', 'aria-label': 'Take the tour', title: 'Take the tour', onclick: startTour }, svgIcon(ICON.help, 20));
   applyTheme();
   const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.helpBtn);
@@ -1304,6 +1320,8 @@ function showError(e) {
 let ROUTE_N = 0;
 async function route() {
   const h = parseHash(); APP.page = h.page; APP.params = h.params; if (h.period) APP.period = h.period;
+  if (TOUR.on && APP.page !== 'home') endTour(true); // the browser's Back (or a link) left Home mid-tour
+  closeThemeMenu(false);
   APP.timers.forEach(t => clearInterval(t)); APP.timers = [];
   const me = ++ROUTE_N; const page = PAGES.find(p => p.id === APP.page); toggleSheet(false);
   paintSeg(!!page.period); paintNav();
@@ -1325,20 +1343,80 @@ const foot = t => $$('p', { cls: 'foot', text: t + ' CEO Dashboard ' + VERSION +
 // Two settings are kept in this browser only (localStorage), never patient data: the light/dark choice and whether
 // the tour was seen. With no choice made, the page follows the phone's or computer's own light/dark setting.
 const THEME_KEY = 'ceoDashTheme', TOUR_KEY = 'ceoDashTourSeen', TOUR_VERSION = '1';
+const MEMO = {}; // when the browser blocks storage, the choice still lasts this visit
 const store = {
-  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage off: the choice lasts this visit only */ } }
+  get: k => { let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; } return v != null ? v : (k in MEMO ? MEMO[k] : null); },
+  set: (k, v) => { MEMO[k] = v; try { localStorage.setItem(k, v); } catch (e) { /* storage off: MEMO keeps it */ } }
 };
 const darkQuery = () => { try { return window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { return null; } };
-function themeNow() { const s = store.get(THEME_KEY); if (s === 'dark' || s === 'light') return s; const q = darkQuery(); return q && q.matches ? 'dark' : 'light'; }
+// Three choices (Mendy, 18 Dec): match the phone or computer (the default), always light, or always dark.
+const THEME_CHOICES = [
+  { v: 'system', label: 'Match this device', icon: 'system' },
+  { v: 'light', label: 'Light', icon: 'sun' },
+  { v: 'dark', label: 'Dark', icon: 'moon' }
+];
+function themePref() { const s = store.get(THEME_KEY); return s === 'dark' || s === 'light' ? s : 'system'; }
+const deviceDark = () => { const q = darkQuery(); return !!(q && q.matches); };
+function themeNow() { const p = themePref(); return p === 'system' ? (deviceDark() ? 'dark' : 'light') : p; }
 function applyTheme() {
   const t = themeNow(); document.documentElement.setAttribute('data-theme', t);
   if (WEB) { let m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'theme-color'); document.head.append(m); } m.setAttribute('content', t === 'dark' ? '#162033' : '#FFFFFF'); }
+  // The button shows the choice in force: a screen for Match this device, the sun for Light, the moon for Dark.
   const b = APP.themeBtn;
-  if (b) { b.textContent = ''; b.append(svgIcon(t === 'dark' ? ICON.sun : ICON.moon, 18)); const w = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', w); b.title = w; }
+  if (b) {
+    const p = themePref(), c = THEME_CHOICES.find(x => x.v === p);
+    b.textContent = ''; b.append(svgIcon(ICON[c.icon], 18));
+    const w = 'Appearance: ' + c.label + (p === 'system' ? ' (' + t + ' now)' : '');
+    b.setAttribute('aria-label', w); b.title = w; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', THEME_MENU.el ? 'true' : 'false');
+  }
+  if (THEME_MENU.el) paintThemeMenu(true);
 }
-function toggleTheme() { store.set(THEME_KEY, themeNow() === 'dark' ? 'light' : 'dark'); applyTheme(); if (TOUR.on) tourPlace(); }
-function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.addEventListener('change', () => { if (!store.get(THEME_KEY)) applyTheme(); }); }
+function setTheme(v) { store.set(THEME_KEY, v); applyTheme(); if (TOUR.on) tourPlace(); }
+function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.addEventListener('change', () => { if (themePref() === 'system' || THEME_MENU.el) applyTheme(); }); }
+
+// The appearance menu: opens under the button; Esc, a tap outside or a choice closes it; up and down arrows move.
+const THEME_MENU = { el: null };
+function toggleThemeMenu() { if (THEME_MENU.el) closeThemeMenu(true); else openThemeMenu(); }
+function openThemeMenu() {
+  if (THEME_MENU.el || !APP.themeBtn) return;
+  THEME_MENU.el = $$('div', { cls: 'thmenu', role: 'menu', 'aria-label': 'Appearance' });
+  paintThemeMenu(); document.body.append(THEME_MENU.el); placeThemeMenu();
+  APP.themeBtn.setAttribute('aria-expanded', 'true');
+  const cur = THEME_MENU.el.querySelector('[aria-checked="true"]'); if (cur) cur.focus({ preventScroll: true });
+  document.addEventListener('pointerdown', themeMenuOutside, true); document.addEventListener('keydown', themeMenuKey, true);
+  window.addEventListener('resize', placeThemeMenu); window.addEventListener('scroll', placeThemeMenu, true);
+}
+function paintThemeMenu(keepFocus) {
+  const m = THEME_MENU.el; if (!m) return;
+  const p = themePref(), had = keepFocus && m.contains(document.activeElement) ? document.activeElement.dataset.v : null;
+  m.textContent = '';
+  m.append($$('div', { cls: 'thhead', 'aria-hidden': 'true', text: 'Appearance' }));
+  THEME_CHOICES.forEach(c => m.append($$('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(c.v === p), 'data-v': c.v, onclick: () => { setTheme(c.v); closeThemeMenu(true); } },
+    svgIcon(ICON[c.icon], 18), $$('span', { cls: 'l' }, c.label, c.v === 'system' ? $$('span', { cls: 's', text: 'Your device is on ' + (deviceDark() ? 'dark' : 'light') }) : null),
+    $$('span', { cls: 'ck', 'aria-hidden': 'true' }, c.v === p ? svgIcon(ICON.check, 16) : null))));
+  if (had) { const f = m.querySelector('[data-v="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+}
+function placeThemeMenu() {
+  const m = THEME_MENU.el, b = APP.themeBtn; if (!m || !b) return;
+  const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, w = m.offsetWidth;
+  m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.left = Math.round(Math.max(8, Math.min(vw - w - 8, r.right - w))) + 'px';
+}
+function closeThemeMenu(focusBtn) {
+  if (!THEME_MENU.el) return;
+  THEME_MENU.el.remove(); THEME_MENU.el = null;
+  document.removeEventListener('pointerdown', themeMenuOutside, true); document.removeEventListener('keydown', themeMenuKey, true);
+  window.removeEventListener('resize', placeThemeMenu); window.removeEventListener('scroll', placeThemeMenu, true);
+  if (APP.themeBtn) { APP.themeBtn.setAttribute('aria-expanded', 'false'); if (focusBtn) APP.themeBtn.focus({ preventScroll: true }); }
+}
+function themeMenuOutside(e) { const m = THEME_MENU.el, b = APP.themeBtn; if (m && !m.contains(e.target) && !(b && b.contains(e.target))) closeThemeMenu(false); }
+function themeMenuKey(e) {
+  const m = THEME_MENU.el; if (!m) return;
+  const items = [...m.querySelectorAll('button')], k = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeThemeMenu(true); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; items[(k + d + items.length) % items.length].focus(); }
+  else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+  else if (e.key === 'Tab') closeThemeMenu(false);
+}
 
 // ----- the tour -----
 const isPhone = () => window.matchMedia('(max-width:760px)').matches;
@@ -1359,51 +1437,67 @@ const TOUR_STOPS = [
   { title: 'Board summary and reports', el: () => (isPhone() ? document.querySelector('.tabs .more') : navLink('board')),
     text: () => isPhone() ? 'Under More: the Board summary (a month against the month before, ready to print or email), Money, and Build a report with Excel.' : 'A month against the month before, ready to print or email. Build a report, just below, makes any report with Excel and CSV.' },
   { title: 'Refresh', el: () => document.querySelector('.top .refresh'), text: 'Each page loads fresh from LightningStep when you open it. Refresh pulls everything again.' },
-  { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap the moon for dark mode, the sun for light. Your choice stays on this device.' },
+  { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap here for Light, Dark, or Match this device to follow your phone’s or computer’s own setting. Your choice stays on this device.' },
   { title: 'See this again anytime', el: () => APP.helpBtn, text: 'Tap the question mark to go through this tour again.' }
 ];
-const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false };
+const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false, run: 0, inert: [], ro: null, rt: 0 };
 const tourSeen = () => store.get(TOUR_KEY) === TOUR_VERSION;
 function waitFor(f, ms) {
   return new Promise(res => { const t0 = Date.now(); (function tick() { let v = null; try { v = f(); } catch (e) { v = null; } if (v || Date.now() - t0 > ms) return res(v || null); setTimeout(tick, 150); })(); });
 }
 // First visit: start once Home has drawn. Any page: the question mark starts it (it opens Home first).
-function maybeStartTour() { if (TOUR.offered || TOUR.on || tourSeen() || APP.page !== 'home') return; TOUR.offered = true; setTimeout(() => { if (APP.page === 'home') startTour(); }, 700); }
+function maybeStartTour() { if (TOUR.offered || TOUR.on || tourSeen() || APP.page !== 'home') return; TOUR.offered = true; setTimeout(() => { if (APP.page === 'home' && !TOUR.on && !tourSeen()) startTour(); }, 700); }
 async function startTour() {
   if (TOUR.on) return;
-  TOUR.on = true; toggleSheet(false);
+  const run = ++TOUR.run; TOUR.on = true; toggleSheet(false); closeThemeMenu(false);
   if (APP.page !== 'home') go('home', { p: APP.period });
-  const ready = await waitFor(() => (APP.page === 'home' && shown(document.querySelector('#ceo-main .tiles')) ? true : null), 25000);
-  if (!ready) { TOUR.on = false; toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
+  const ready = await waitFor(() => (run !== TOUR.run || APP.page === 'home' && shown(document.querySelector('#ceo-main .tiles')) ? true : null), 25000);
+  if (run !== TOUR.run) return;
+  // She moved to another page (or Home couldn't load) while it waited: don't build the tour there.
+  if (!ready || APP.page !== 'home') { TOUR.on = false; if (!ready) toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
   window.scrollTo(0, 0);
-  // Malky's line fills in a moment after the tiles; give it a few seconds, then leave its stop out if it isn't there.
-  if (WEB) await waitFor(() => document.querySelector('#ceo-main .tiles .mk.ok'), 6000);
-  TOUR.stops = TOUR_STOPS.filter(s => !s.el || shown(s.el()));
+  // Malky's line fills in a moment after the tiles. Keep its stop while it's still loading; tourShow skips it then if
+  // it didn't turn green. Every other stop needs its feature on screen now.
+  TOUR.stops = TOUR_STOPS.filter(s => !s.el || shown(s.el()) || (s.optional && WEB && document.querySelector('#ceo-main .tiles .mk.wait')));
   const hole = $$('div', { cls: 'tour-hole none' }), arrow = $$('div', { cls: 'tour-arrow', 'aria-hidden': 'true' });
-  const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title' });
+  const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title', 'aria-describedby': 'tour-text' });
   const block = $$('div', { cls: 'tour-block', 'aria-hidden': 'true', onclick: e => e.stopPropagation() });
   TOUR.box = { hole, arrow, card, block };
   document.body.append(block, hole, card);
-  window.addEventListener('resize', tourPlace); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  // The page behind the card can't be reached with Tab or clicks while the tour is open.
+  TOUR.inert = [document.querySelector('header.top'), document.querySelector('.wrap'), document.querySelector('nav.tabs')].filter(Boolean);
+  TOUR.inert.forEach(n => { n.inert = true; });
+  window.addEventListener('resize', tourResize); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  // Numbers filling in can move the feature: keep the lit box and the card on it.
+  try { TOUR.ro = new ResizeObserver(() => requestAnimationFrame(tourPlace)); TOUR.ro.observe(APP.main); } catch (e) { TOUR.ro = null; }
   tourShow(0);
 }
+// A rotated phone or a resized window can change which feature a stop points at (the side menu or the bottom tabs):
+// find it again, with its words, once the size settles.
+function tourResize() { tourPlace(); clearTimeout(TOUR.rt); TOUR.rt = setTimeout(() => { if (TOUR.on) tourShow(TOUR.i, 0, true); }, 250); }
 function tourKey(e) {
   if (!TOUR.on) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(TOUR.i + 1); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(TOUR.i - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(TOUR.i + 1, 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(TOUR.i - 1, -1); }
 }
-function endTour() {
-  store.set(TOUR_KEY, TOUR_VERSION);
+function endTour(quiet) {
+  if (TOUR.box) store.set(TOUR_KEY, TOUR_VERSION); // seen once a card has shown; a tour cut off while loading isn't
+  TOUR.run++;
   if (TOUR.box) Object.values(TOUR.box).forEach(n => n.remove());
-  window.removeEventListener('resize', tourPlace); window.removeEventListener('scroll', tourPlace, true); document.removeEventListener('keydown', tourKey, true);
+  TOUR.inert.forEach(n => { n.inert = false; }); TOUR.inert = [];
+  if (TOUR.ro) { TOUR.ro.disconnect(); TOUR.ro = null; } clearTimeout(TOUR.rt);
+  window.removeEventListener('resize', tourResize); window.removeEventListener('scroll', tourPlace, true); document.removeEventListener('keydown', tourKey, true);
   TOUR.on = false; TOUR.box = null; TOUR.el = null;
-  if (APP.helpBtn) APP.helpBtn.focus();
+  if (!quiet && APP.helpBtn) APP.helpBtn.focus();
 }
-function tourShow(i) {
-  if (!TOUR.on) return;
+function tourShow(i, dir, again) {
+  if (!TOUR.on || !TOUR.box) return;
   if (i < 0) i = 0;
   if (i >= TOUR.stops.length) return endTour();
+  // The Malky stop is kept while its line loads; leave it out now if the line didn't turn green.
+  const st = TOUR.stops[i];
+  if (st.optional && !shown(st.el())) { TOUR.stops.splice(i, 1); return tourShow(dir < 0 ? i - 1 : i, dir, again); }
   TOUR.i = i; const s = TOUR.stops[i]; const n = TOUR.stops.length;
   let el = s.el ? s.el() : null; if (el && !shown(el)) el = null;
   TOUR.el = el;
@@ -1416,11 +1510,11 @@ function tourShow(i) {
   const { card, arrow } = TOUR.box; card.textContent = '';
   const last = i === n - 1;
   const dots = $$('div', { cls: 'tour-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, k) => $$('i', { cls: k === i ? 'on' : '' })));
-  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1) }, last ? 'Done' : 'Next');
-  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: endTour }, '×'),
-    $$('h3', { id: 'tour-title', text: s.title }), $$('p', { text: textOf(s.text) }), dots,
-    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: endTour }, 'Skip'), next));
-  tourPlace(); next.focus({ preventScroll: true });
+  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1, 1) }, last ? 'Done' : 'Next');
+  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: () => endTour() }, '×'),
+    $$('div', { 'aria-live': 'polite' }, $$('h3', { id: 'tour-title', text: s.title }), $$('p', { id: 'tour-text', text: textOf(s.text) })), dots,
+    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1, -1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: () => endTour() }, 'Skip'), next));
+  tourPlace(); if (!again || !card.contains(document.activeElement)) next.focus({ preventScroll: true });
 }
 // Puts the lit-up box on the feature and the card beside it, with the arrow on the card's edge lined up with the
 // feature's middle. Tries below, above, right, left, in that order, and keeps the card on screen.
@@ -1995,12 +2089,12 @@ RENDER.board = async box => {
 // ---------- Money and follow-through ----------
 // Billing lists are LightningStep's own dashboard lists. Amounts are billed amounts, not what payers will pay.
 const STAGES = [
-  { id: 'cq', label: 'Approved, no claim yet', means: 'Charges approved but not put on a claim', amt: r => numOf(r.formattedtotal || r.total), dos: r => r.servicedate, color: '#1D4ED8', link: '/financialdashboard/chargesdashboard' },
+  { id: 'cq', label: 'Approved, no claim yet', means: 'Charges approved but not put on a claim', amt: r => numOf(r.formattedtotal || r.total), dos: r => r.servicedate, color: 'var(--st-cq,#1D4ED8)', link: '/financialdashboard/chargesdashboard' },
   { id: 'inp', label: 'Sent, waiting on the payer', means: 'Claims at the payer, not paid yet (open balance)', amt: r => numOf(r.rawbalance), dos: r => r.formattedstartdate, color: '#60A5FA', link: '/claimsdashboard' },
   { id: 'dra', label: 'Drafts, not sent', means: 'Claims built but not sent yet', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#F59E0B', link: '/claimsdashboard' },
   { id: 'rej', label: 'Rejected', means: 'Claims the payer turned back; they need a fix', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#EA580C', link: '/claimsdashboard' },
-  { id: 'den', label: 'Denied', means: 'The payer said no: appeal, correct or write off', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: '#B91C1C', link: '/claimsdashboard' },
-  { id: 'era', label: 'Payments not applied', means: 'Money received, not matched to claims yet (all locations)', amt: r => numOf(r.unappliedamount), dos: r => r.checkdate, color: '#6B7280', link: '/financialdashboard/paymentsdashboard' }
+  { id: 'den', label: 'Denied', means: 'The payer said no: appeal, correct or write off', amt: r => numOf(r.rawamount) || numOf(r.claimamount), dos: r => r.formattedstartdate, color: 'var(--st-den,#B91C1C)', link: '/claimsdashboard' },
+  { id: 'era', label: 'Payments not applied', means: 'Money received, not matched to claims yet (all locations)', amt: r => numOf(r.unappliedamount), dos: r => r.checkdate, color: 'var(--st-era,#6B7280)', link: '/financialdashboard/paymentsdashboard' }
 ];
 const BUCKETS = [[0, 30, '0 to 30 days'], [31, 60, '31 to 60'], [61, 90, '61 to 90'], [91, 180, '91 to 180'], [181, 1e9, 'Over 180']];
 RENDER.money = async box => {
