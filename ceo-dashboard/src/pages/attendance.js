@@ -1,6 +1,6 @@
 
 // ---------- Attendance (PHP and IOP) ----------
-const SCOPES = { all: ['All programs', () => true], clinic: ['Clinic only', r => !/gaba|springs/i.test(r.program)], gaba: ['Gaba/Springs only', r => /gaba|springs/i.test(r.program)], pi: ['PHP and IOP only', r => r.program === 'PHP' || r.program === 'IOP'] };
+const SCOPES = { all: ['All programs', () => true], clinic: ['Clinic only', r => !/gaba|springs/i.test(r.program)], gaba: ['Gaba/Springs only', r => /gaba|springs/i.test(r.program)], pi: ['PHP and IOP only', r => !!dayProgram(r.program)] };
 function payerMixCard(now) {
   const sel = $$('select', { 'aria-label': 'Which programs', style: 'font-size:13px;padding:6px 8px;border:1px solid var(--line2);border-radius:8px;min-height:36px' }, Object.entries(SCOPES).map(([k, v]) => $$('option', { value: k, text: v[0] })));
   const holder = $$('div', { style: 'margin-top:12px' });

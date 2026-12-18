@@ -10,7 +10,7 @@ async function periodData(P) {
 const progLine = S => S.byProgram.map(r => r.key + ' ' + fmtN(r.att)).join(' · ');
 const authExempt = p => /Medicare AR PART B|Medicare Railroad|Private Pay|Scholarship|SOR4|payor not set/i.test(p || '');
 function followThrough(now, day, S) {
-  const pi = now.filter(r => r.program === 'PHP' || r.program === 'IOP');
+  const pi = now.filter(r => dayProgram(r.program));
   const t = today0(); const left = r => r.authTo ? dayDiff(fromIso(r.authTo), t) : null;
   return {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),

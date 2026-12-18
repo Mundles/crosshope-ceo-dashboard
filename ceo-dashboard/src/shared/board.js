@@ -15,7 +15,7 @@ function boardFigures(D) {
   const progs = CLINIC_PROGRAMS.filter(p => C1.byProgram[p].days || C0.byProgram[p].days);
   const census = [['Average daily census', C1.adc, C0.adc, 'dec', 'up']]
     .concat(progs.map(p => ['    ' + p, C1.byProgram[p].adc, C0.byProgram[p].adc, 'dec', 'up']))
-    .concat([['People served', C1.people, C0.people, 'n', 'up'], ['Admissions', A1.length, A0.length, 'n', 'up'], ['Discharges', S1.discharges, S0.discharges, 'n', null]]);
+    .concat([['People served', C1.people, C0.people, 'n', 'up'], ['New admissions', A1.length, A0.length, 'n', 'up'], ['Discharges', S1.discharges, S0.discharges, 'n', null]]);
   const stayRow = (label, L) => { const a = stayAvgFor(S1, L), b = stayAvgFor(S0, L); return a.avg == null && b.avg == null ? null : [label, a.avg, b.avg, 'days', null]; };
   const stays = [stayRow('Average stay, PHP and IOP', ['PHP', 'IOP']), stayRow('Average stay, OP', ['OP']), stayRow('Average stay, OBOT/OP and OBOT', ['OBOT/OP', 'OBOT'])].filter(Boolean);
   const attendance = [

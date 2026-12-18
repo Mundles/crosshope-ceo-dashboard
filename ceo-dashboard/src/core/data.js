@@ -69,14 +69,14 @@ function attendedRows(from, to) {
     const ix = n => head.indexOf(n);
     const I = { date: ix('date'), last: ix('last name'), first: ix('first name'), mrn: ix('mrn'), program: ix('program'), payor: ix('payor'), location: ix('location'), charged: ix('charged') };
     if (Object.values(I).some(i => i < 0)) throw new Error('The Attended Days report has different columns now: ' + head.join(', '));
-    return [...t.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.cells].map(x => x.textContent.trim()); return { date: toIso(c[I.date]), name: (c[I.first] + ' ' + c[I.last]).trim(), mrn: c[I.mrn], program: c[I.program], payor: c[I.payor], location: c[I.location], charged: c[I.charged] === '1' }; })
-      .filter(r => r.date && CROSSHOPE(r.location) && !isTestName(r.name) && (r.program === 'PHP' || r.program === 'IOP'));
+    return [...t.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.cells].map(x => x.textContent.trim()); return { date: toIso(c[I.date]), name: (c[I.first] + ' ' + c[I.last]).trim(), mrn: c[I.mrn], program: dayProgram(c[I.program]), payor: c[I.payor], location: c[I.location], charged: c[I.charged] === '1' }; })
+      .filter(r => r.date && CROSSHOPE(r.location) && !isTestName(r.name) && r.program);
   });
 }
 // Census days: LightningStep's census by date range (one row per person per day admitted, weekends included), PHP and IOP
 function censusRows(from, to) {
   return inPieces(from, to, 'cen', async (a, b) => {
-    const parts = await Promise.all(Object.entries(PROGRAM_IDS).map(async ([prog, id]) => {
+    const parts = await Promise.all(GROUP_PROGRAM_IDS.map(async ([prog, id]) => {
       const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
       return (j.alldata || []).map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: prog, payor: stripTags(r.payor) }))
         .filter(r => r.date && !isTestName(r.name)); // member IDs in this feed are dropped here and never kept
@@ -100,8 +100,8 @@ function attendanceDay(iso) {
   return cached('day:' + iso, async () => {
     const o = { draw: 1, start: 0, length: 3000, location_id: LOCATION_ID, datechosen: iso, service_id: 0 };
     const [e, a] = await Promise.all([postJ('/attendance/enrolleddatatable', o), postJ('/attendance/attendeddatatable', o)]);
-    const keep = r => ({ name: stripTags(r.name), program: stripTags(r.programname) });
-    const ok = r => (r.program === 'PHP' || r.program === 'IOP') && !isTestName(r.name);
+    const keep = r => ({ name: stripTags(r.name), program: dayProgram(stripTags(r.programname)) });
+    const ok = r => r.program && !isTestName(r.name);
     return { enrolled: rowsOf(e).map(keep).filter(ok), attended: rowsOf(a).map(keep).filter(ok) };
   });
 }

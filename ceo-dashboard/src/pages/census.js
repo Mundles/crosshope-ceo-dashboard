@@ -50,7 +50,7 @@ function groupNote(by, rows) {
   if (none && tot && (none.days != null ? none.days : none.people) / tot > 0.5) return 'Referral source is from each person’s latest admission; ' + Math.round(100 * (none.days != null ? none.days : none.people) / tot) + '% have none recorded in LightningStep. ';
   if (by === 'ptype') return 'Payer type is grouped from the payer’s name: Medicaid PASSE is CareSource and Arkansas Total Care. ';
   if (by === 'referral') return 'Referral source is from each person’s latest admission. ';
-  if (by === 'counselor') return 'Counselor is the primary counselor on the census. ';
+  if (by === 'counselor') return rows && rows.length === 1 && /unassigned|not assigned/i.test(rows[0].key) ? 'Nobody has a primary counselor set in LightningStep yet, so everyone shows as ' + rows[0].key + '. ' : 'Counselor is the primary counselor on the census. ';
   return '';
 }
 
@@ -130,7 +130,7 @@ RENDER.census = async box => {
     tile('Average people per month', dec1(S.perMonth.avg), partM, false, cmpSlot('pm'))));
   box.append($$('div', { cls: 'tiles mt' },
     stayTile(T, st.programs, cmpSlot('stay')),
-    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
+    tile('New admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
     tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below', false, cmpSlot('dc')),
     tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance', false, AR ? cmpSlot('rate') : null)));
 
@@ -139,7 +139,7 @@ RENDER.census = async box => {
   const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }].concat(ra ? [] : [{ h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }]);
   if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText });
   const title = 'CrossHope census ' + rangeLine(st) + ' by ' + g.label.toLowerCase() + ' (' + progText + ')';
-  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
+  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['New admissions (moves between programs not counted)', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
   const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census'].concat(ra ? [] : ['Share'], st.by !== 'program' ? ['By program (people)'] : [])]
     .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc)].concat(ra ? [] : [{ pct: r1(r.share * 100) / 100 }], st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc)].concat(ra ? [] : [{ pct: 1 }])], keyRows());
   const fname = 'CrossHope census by ' + g.label.toLowerCase() + ' ' + st.from + ' to ' + S.to;
@@ -160,7 +160,7 @@ RENDER.census = async box => {
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
-  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
+  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list. New admissions leave out moves between programs (PHP to IOP and the like), which LightningStep records as an admission too.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
   // 0.4.0 (Abigail: "compared with last month"): the same stretch before, for every tile
   const R = priorRange(st.r, st.from, st.to);
   fillCompare(box, R && R.label, async () => {

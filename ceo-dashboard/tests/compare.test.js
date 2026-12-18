@@ -66,7 +66,7 @@ test('board summary figures', () => {
   const cs = 'Census, all clinic programs';
   assert.deepStrictEqual(row(cs, 'Average daily census').slice(1, 3), [2, 1]);
   assert.deepStrictEqual(row(cs, 'People served').slice(1, 3), [2, 1]);
-  assert.deepStrictEqual(row(cs, 'Admissions').slice(1, 3), [1, 1]); // the Gaba/Springs admission is left out
+  assert.deepStrictEqual(row(cs, 'New admissions').slice(1, 3), [1, 1]); // the Gaba/Springs admission is left out
   assert.deepStrictEqual(row(cs, 'Average stay, PHP and IOP').slice(1, 3), [null, 20]);
   const ga = 'Group attendance, PHP and IOP';
   assert.deepStrictEqual(row(ga, 'Attended days').slice(1, 3), [20, 22]);

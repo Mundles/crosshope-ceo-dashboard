@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         CrossHope CEO Dashboard
 // @namespace    https://crosshopetreatment.com/ceo-dashboard
-// @version      0.8.0
-// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere). 0.8.0: an Appearance menu (Match this device, Light, Dark) with a dark mode for every page (printing stays light), a short tour with arrows on the first visit and a question-mark button to see it again, a top bar that fits tablets, and bigger tap targets on a phone.
+// @version      0.8.1
+// @description  Abigail's CEO dashboard for LightningStep, read only: attendance and census, today's check-in, a 6-month trend, money and follow-through, and a report builder with Excel and CSV. A "CEO Dashboard" button in LightningStep's top bar opens it in its own tab. 0.3.0: Census and stays page (every clinic program, today or any dates, grouped by program, payer, payer type, referral source and more; average daily census, people per week and month, length of stay, attendance rate). 0.3.1: review fixes (today left out of the attendance rate until it's over, stays shown by program, clinic census first on Home, referral by organization). 0.4.0: up and down lines on every tile (compared with the same stretch before) and a one-page Board summary to print or email. 0.5.0: phone layout (bottom tabs, two-column tiles, tables that scroll with the name column fixed, bigger tap targets) and a web-app build for the CEO web app on Azure. 0.5.1: an ended Microsoft sign-in shows Sign in again. 0.5.2: the logo's star as the tab and home-screen icon; one navy headline number on every page. 0.6.0 (web app): attended days checked against Malky's master billing sheet, read only, with green double checks and a list of where they differ. 0.6.1: coming back from Sign in again lands on the same page, with App Service's #token taken out of the address bar. 0.6.2: days not on Malky's sheet show what she logged for that person instead (like 90837). 0.6.3: the return after Sign in again also works when Microsoft comes back to the plain address. 0.7.0 (web app): Today's check-in shows the day's group check: who was absent and why (excused or not, with the reason), who was discharged, who nobody marked, whose notes aren't signed, and an Up to date line. 0.7.1: review fixes (two sessions in a day never show Up to date; who does what; the clinic's Central date is today everywhere). 0.8.0: an Appearance menu (Match this device, Light, Dark) with a dark mode for every page (printing stays light), a short tour with arrows on the first visit and a question-mark button to see it again, a top bar that fits tablets, and bigger tap targets on a phone. 0.8.1 (after a full check against LightningStep's own tables): "PHP." and "IOP. 1" count with PHP and IOP on every page, "New admissions" says that moves between programs aren't counted, and Group by counselor says when nobody has one set.
 // @author       CrossHope
 // @match        https://chtc.lightningstep.com/*
 // @noframes
@@ -25,7 +25,7 @@ const IN_NODE = typeof window === 'undefined';
 const WEB = /*@@WEB@@*/false;
 if (!IN_NODE && !WEB && location.hostname !== 'chtc.lightningstep.com') return;
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const LS_ORIGIN = 'https://chtc.lightningstep.com';
 // A LightningStep page address: relative inside LightningStep, the full address from the web app.
 const lsHref = p => (WEB ? LS_ORIGIN : '') + p;
@@ -33,6 +33,10 @@ const DASH_URL = 'https://chtc.lightningstep.com/robots.txt';
 const TAB_NAME = 'crosshope-ceo-dashboard';
 const LOCATION_ID = '21';           // Cross Hope By Restaura
 const PROGRAM_IDS = { PHP: '219', IOP: '20' }; // census by date range (verified 16 Dec 2026)
+// 0.8.1: LightningStep's auto-charge-off copies "PHP." (233) and "IOP. 1" (230) count with PHP and IOP on every page
+// (Census and stays already did). Only test patients were in them on 18 Dec 2026, so no number changed.
+const GROUP_PROGRAM_IDS = [['PHP', '219'], ['PHP', '233'], ['IOP', '20'], ['IOP', '230']];
+const dayProgram = name => { const p = clinicProgram(name); return p === 'PHP' || p === 'IOP' ? p : null; };
 const ATTENDED_REPORT = '14';       // custom report "Attended Days (PHP and IOP days delivered)"
 
 // ---------- dates, names and the counting rules (no page needed; tests/numbers.test.js checks these) ----------
@@ -443,7 +447,7 @@ function boardFigures(D) {
   const progs = CLINIC_PROGRAMS.filter(p => C1.byProgram[p].days || C0.byProgram[p].days);
   const census = [['Average daily census', C1.adc, C0.adc, 'dec', 'up']]
     .concat(progs.map(p => ['    ' + p, C1.byProgram[p].adc, C0.byProgram[p].adc, 'dec', 'up']))
-    .concat([['People served', C1.people, C0.people, 'n', 'up'], ['Admissions', A1.length, A0.length, 'n', 'up'], ['Discharges', S1.discharges, S0.discharges, 'n', null]]);
+    .concat([['People served', C1.people, C0.people, 'n', 'up'], ['New admissions', A1.length, A0.length, 'n', 'up'], ['Discharges', S1.discharges, S0.discharges, 'n', null]]);
   const stayRow = (label, L) => { const a = stayAvgFor(S1, L), b = stayAvgFor(S0, L); return a.avg == null && b.avg == null ? null : [label, a.avg, b.avg, 'days', null]; };
   const stays = [stayRow('Average stay, PHP and IOP', ['PHP', 'IOP']), stayRow('Average stay, OP', ['OP']), stayRow('Average stay, OBOT/OP and OBOT', ['OBOT/OP', 'OBOT'])].filter(Boolean);
   const attendance = [
@@ -771,14 +775,14 @@ function attendedRows(from, to) {
     const ix = n => head.indexOf(n);
     const I = { date: ix('date'), last: ix('last name'), first: ix('first name'), mrn: ix('mrn'), program: ix('program'), payor: ix('payor'), location: ix('location'), charged: ix('charged') };
     if (Object.values(I).some(i => i < 0)) throw new Error('The Attended Days report has different columns now: ' + head.join(', '));
-    return [...t.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.cells].map(x => x.textContent.trim()); return { date: toIso(c[I.date]), name: (c[I.first] + ' ' + c[I.last]).trim(), mrn: c[I.mrn], program: c[I.program], payor: c[I.payor], location: c[I.location], charged: c[I.charged] === '1' }; })
-      .filter(r => r.date && CROSSHOPE(r.location) && !isTestName(r.name) && (r.program === 'PHP' || r.program === 'IOP'));
+    return [...t.querySelectorAll('tbody tr')].map(tr => { const c = [...tr.cells].map(x => x.textContent.trim()); return { date: toIso(c[I.date]), name: (c[I.first] + ' ' + c[I.last]).trim(), mrn: c[I.mrn], program: dayProgram(c[I.program]), payor: c[I.payor], location: c[I.location], charged: c[I.charged] === '1' }; })
+      .filter(r => r.date && CROSSHOPE(r.location) && !isTestName(r.name) && r.program);
   });
 }
 // Census days: LightningStep's census by date range (one row per person per day admitted, weekends included), PHP and IOP
 function censusRows(from, to) {
   return inPieces(from, to, 'cen', async (a, b) => {
-    const parts = await Promise.all(Object.entries(PROGRAM_IDS).map(async ([prog, id]) => {
+    const parts = await Promise.all(GROUP_PROGRAM_IDS.map(async ([prog, id]) => {
       const j = await postJ('/dbkeymetrics/censusbydaterange', { datefrom: a, dateto: b, pgm_id: id, location_id: LOCATION_ID });
       return (j.alldata || []).map(r => ({ date: toIso(r.datedoc), name: ((r.fname || '') + ' ' + (r.lname || '')).trim(), mrn: r.mrn, client: r.client_id, program: prog, payor: stripTags(r.payor) }))
         .filter(r => r.date && !isTestName(r.name)); // member IDs in this feed are dropped here and never kept
@@ -802,8 +806,8 @@ function attendanceDay(iso) {
   return cached('day:' + iso, async () => {
     const o = { draw: 1, start: 0, length: 3000, location_id: LOCATION_ID, datechosen: iso, service_id: 0 };
     const [e, a] = await Promise.all([postJ('/attendance/enrolleddatatable', o), postJ('/attendance/attendeddatatable', o)]);
-    const keep = r => ({ name: stripTags(r.name), program: stripTags(r.programname) });
-    const ok = r => (r.program === 'PHP' || r.program === 'IOP') && !isTestName(r.name);
+    const keep = r => ({ name: stripTags(r.name), program: dayProgram(stripTags(r.programname)) });
+    const ok = r => r.program && !isTestName(r.name);
     return { enrolled: rowsOf(e).map(keep).filter(ok), attended: rowsOf(a).map(keep).filter(ok) };
   });
 }
@@ -1578,7 +1582,7 @@ async function periodData(P) {
 const progLine = S => S.byProgram.map(r => r.key + ' ' + fmtN(r.att)).join(' · ');
 const authExempt = p => /Medicare AR PART B|Medicare Railroad|Private Pay|Scholarship|SOR4|payor not set/i.test(p || '');
 function followThrough(now, day, S) {
-  const pi = now.filter(r => r.program === 'PHP' || r.program === 'IOP');
+  const pi = now.filter(r => dayProgram(r.program));
   const t = today0(); const left = r => r.authTo ? dayDiff(fromIso(r.authTo), t) : null;
   return {
     authEnd: pi.filter(r => r.authTo && left(r) <= 7).map(r => Object.assign({ left: left(r) }, r)).sort((a, b) => a.left - b.left),
@@ -1786,7 +1790,7 @@ function groupCheckCard(G, prog, isToday) {
 }
 
 // ---------- Attendance (PHP and IOP) ----------
-const SCOPES = { all: ['All programs', () => true], clinic: ['Clinic only', r => !/gaba|springs/i.test(r.program)], gaba: ['Gaba/Springs only', r => /gaba|springs/i.test(r.program)], pi: ['PHP and IOP only', r => r.program === 'PHP' || r.program === 'IOP'] };
+const SCOPES = { all: ['All programs', () => true], clinic: ['Clinic only', r => !/gaba|springs/i.test(r.program)], gaba: ['Gaba/Springs only', r => /gaba|springs/i.test(r.program)], pi: ['PHP and IOP only', r => !!dayProgram(r.program)] };
 function payerMixCard(now) {
   const sel = $$('select', { 'aria-label': 'Which programs', style: 'font-size:13px;padding:6px 8px;border:1px solid var(--line2);border-radius:8px;min-height:36px' }, Object.entries(SCOPES).map(([k, v]) => $$('option', { value: k, text: v[0] })));
   const holder = $$('div', { style: 'margin-top:12px' });
@@ -1915,7 +1919,7 @@ function groupNote(by, rows) {
   if (none && tot && (none.days != null ? none.days : none.people) / tot > 0.5) return 'Referral source is from each person’s latest admission; ' + Math.round(100 * (none.days != null ? none.days : none.people) / tot) + '% have none recorded in LightningStep. ';
   if (by === 'ptype') return 'Payer type is grouped from the payer’s name: Medicaid PASSE is CareSource and Arkansas Total Care. ';
   if (by === 'referral') return 'Referral source is from each person’s latest admission. ';
-  if (by === 'counselor') return 'Counselor is the primary counselor on the census. ';
+  if (by === 'counselor') return rows && rows.length === 1 && /unassigned|not assigned/i.test(rows[0].key) ? 'Nobody has a primary counselor set in LightningStep yet, so everyone shows as ' + rows[0].key + '. ' : 'Counselor is the primary counselor on the census. ';
   return '';
 }
 
@@ -1995,7 +1999,7 @@ RENDER.census = async box => {
     tile('Average people per month', dec1(S.perMonth.avg), partM, false, cmpSlot('pm'))));
   box.append($$('div', { cls: 'tiles mt' },
     stayTile(T, st.programs, cmpSlot('stay')),
-    tile('Admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
+    tile('New admissions', fmtN(admP.length), progCounts(admBy) || 'None in these dates', false, cmpSlot('adm')),
     tile('Discharges', fmtN(T.discharges), T.sameDay ? T.sameDay + ' same-day ' + pl(T.sameDay, 'stay', 'stays') + ' left out of the average' : 'By type below', false, cmpSlot('dc')),
     tile('Attendance rate', AR && AR.rate != null ? Math.round(100 * AR.rate) + '%' : '—', AR ? (groupProgs.join(' and ') + ': ' + fmtN(AR.rateAtt) + ' of ' + fmtN(AR.rateBase) + ' weekday census days' + (AR.unmarked.length ? '. ' + AR.unmarked.length + ' ' + pl(AR.unmarked.length, 'weekday', 'weekdays') + ' nobody marked ' + pl(AR.unmarked.length, 'is', 'are') + ' left out' : '')) : 'Only PHP and IOP have group attendance', false, AR ? cmpSlot('rate') : null)));
 
@@ -2004,7 +2008,7 @@ RENDER.census = async box => {
   const cols = [{ h: g.label, v: r => ra ? r.key : r.label, render: r => r.label, w: '24%' }, { h: 'People', v: r => r.people, r: true }, { h: 'Census days', v: r => r.days, r: true }, { h: 'Avg daily census', v: r => r.adc, r: true, render: r => dec1(r.adc) }].concat(ra ? [] : [{ h: 'Share', v: r => r.share, r: true, render: r => Math.round(100 * r.share) + '%' }]);
   if (st.by !== 'program') cols.push({ h: 'By program (people)', v: r => r.progText });
   const title = 'CrossHope census ' + rangeLine(st) + ' by ' + g.label.toLowerCase() + ' (' + progText + ')';
-  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['Admissions', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
+  const keyRows = () => [[], ['Key numbers'], ['Average daily census', r1(S.adc)], ['People served', S.people], ['Average people per week', r1(S.perWeek.avg)], ['Average people per month', r1(S.perMonth.avg)], ].concat(st.programs.filter(p => T.byProgram[p] && T.byProgram[p].avg != null).map(p => ['Average stay, ' + p + ' (days)', r1(T.byProgram[p].avg)]), [ ['New admissions (moves between programs not counted)', admP.length], ['Discharges', T.discharges], ['Attendance rate (' + (groupProgs.join(' and ') || 'none') + ')', AR && AR.rate != null ? { pct: Math.round(100 * AR.rate) / 100 } : ''], ['Weekdays nobody marked (left out of the rate)', AR ? AR.unmarked.length : '']]);
   const asRows = () => [[g.label, 'People', 'Census days', 'Avg daily census'].concat(ra ? [] : ['Share'], st.by !== 'program' ? ['By program (people)'] : [])]
     .concat(S.rows.map(r => [r.label, r.people, r.days, r1(r.adc)].concat(ra ? [] : [{ pct: r1(r.share * 100) / 100 }], st.by !== 'program' ? [r.progText] : [])), [['Total', S.people, S.days, r1(S.adc)].concat(ra ? [] : [{ pct: 1 }])], keyRows());
   const fname = 'CrossHope census by ' + g.label.toLowerCase() + ' ' + st.from + ' to ' + S.to;
@@ -2025,7 +2029,7 @@ RENDER.census = async box => {
       table(stayRows, stayCols, { foot: ['All picked programs', fmtN(T.discharges), days1(T.avg), days1(T.median)], empty: 'Nobody discharged in these dates.' }),
       $$('p', { cls: 'note', text: 'Stay is days from admission to discharge, for people discharged in these dates. "Middle stay" is the median: half stayed longer, half shorter.' + (T.sameDay ? ' ' + T.sameDay + ' same-day ' + pl(T.sameDay, 'stay is', 'stays are') + ' left out of the averages (admitted and discharged the same day, usually a correction).' : '') })),
     $$('section', { cls: 'card' }, $$('h2', { text: 'How people left' }), types.length ? hbars(types) : $$('p', { cls: 'note', text: 'Nobody discharged in these dates.' }))));
-  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
+  box.append(foot('Census from LightningStep’s census by date range; stays from its discharge list. New admissions leave out moves between programs (PHP to IOP and the like), which LightningStep records as an admission too.' + (priorRange(st.r, st.from, st.to) ? ' Up and down lines compare with the same stretch before.' : ' Year to date and dates over 3 months have no up and down lines: there is no CrossHope history in LightningStep from before 2026 to compare with.')));
   // 0.4.0 (Abigail: "compared with last month"): the same stretch before, for every tile
   const R = priorRange(st.r, st.from, st.to);
   fillCompare(box, R && R.label, async () => {
