@@ -210,7 +210,9 @@ html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="
 .tour-block{position:fixed;inset:0;z-index:90;background:transparent}
 .tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;outline:2px solid #fff;outline-offset:0}
 .tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
-.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5;max-height:calc(100vh - 24px);overflow:auto}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card .tour-body{max-height:calc(100vh - 56px);overflow-y:auto;overflow-x:hidden}
+.tour-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
 .tour-card p{margin:0 0 14px;color:var(--text2)}
 .tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}

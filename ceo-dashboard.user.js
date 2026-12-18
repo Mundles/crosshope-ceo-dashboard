@@ -1084,7 +1084,9 @@ html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="
 .tour-block{position:fixed;inset:0;z-index:90;background:transparent}
 .tour-hole{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,13,24,.58);pointer-events:none;outline:2px solid #fff;outline-offset:0}
 .tour-hole.none{left:50%;top:40%;width:0;height:0;outline:0}
-.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5;max-height:calc(100vh - 24px);overflow:auto}
+.tour-card{position:fixed;z-index:92;width:340px;max-width:calc(100vw - 24px);background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 18px 14px;font-size:14.5px;line-height:1.5}
+.tour-card .tour-body{max-height:calc(100vh - 56px);overflow-y:auto;overflow-x:hidden}
+.tour-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .tour-card h3{margin:0 26px 6px 0;font-size:17px;font-weight:700}
 .tour-card p{margin:0 0 14px;color:var(--text2)}
 .tour-card .tour-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:var(--text2);border-radius:999px;cursor:pointer;font-size:20px;line-height:1}
@@ -1378,7 +1380,7 @@ function watchTheme() { const q = darkQuery(); if (q && q.addEventListener) q.ad
 const THEME_MENU = { el: null };
 function toggleThemeMenu() { if (THEME_MENU.el) closeThemeMenu(true); else openThemeMenu(); }
 function openThemeMenu() {
-  if (THEME_MENU.el || !APP.themeBtn) return;
+  if (THEME_MENU.el || !APP.themeBtn || TOUR.on) return;
   THEME_MENU.el = $$('div', { cls: 'thmenu', role: 'menu', 'aria-label': 'Appearance' });
   paintThemeMenu(); document.body.append(THEME_MENU.el); placeThemeMenu();
   APP.themeBtn.setAttribute('aria-expanded', 'true');
@@ -1413,9 +1415,9 @@ function themeMenuKey(e) {
   const m = THEME_MENU.el; if (!m) return;
   const items = [...m.querySelectorAll('button')], k = items.indexOf(document.activeElement);
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeThemeMenu(true); }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; items[(k + d + items.length) % items.length].focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; items[k < 0 ? (d > 0 ? 0 : items.length - 1) : (k + d + items.length) % items.length].focus(); }
   else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
-  else if (e.key === 'Tab') closeThemeMenu(false);
+  else if (e.key === 'Tab') closeThemeMenu(true); // focus back on the button; the browser's Tab moves on from there
 }
 
 // ----- the tour -----
@@ -1440,7 +1442,7 @@ const TOUR_STOPS = [
   { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap here for Light, Dark, or Match this device to follow your phone’s or computer’s own setting. Your choice stays on this device.' },
   { title: 'See this again anytime', el: () => APP.helpBtn, text: 'Tap the question mark to go through this tour again.' }
 ];
-const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false, run: 0, inert: [], ro: null, rt: 0 };
+const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false, run: 0, inert: [], ro: null, rt: 0, w: 0 };
 const tourSeen = () => store.get(TOUR_KEY) === TOUR_VERSION;
 function waitFor(f, ms) {
   return new Promise(res => { const t0 = Date.now(); (function tick() { let v = null; try { v = f(); } catch (e) { v = null; } if (v || Date.now() - t0 > ms) return res(v || null); setTimeout(tick, 150); })(); });
@@ -1455,6 +1457,7 @@ async function startTour() {
   if (run !== TOUR.run) return;
   // She moved to another page (or Home couldn't load) while it waited: don't build the tour there.
   if (!ready || APP.page !== 'home') { TOUR.on = false; if (!ready) toast('The tour needs Home to finish loading. Try the question mark again in a moment.', 3500); return; }
+  closeThemeMenu(false);
   window.scrollTo(0, 0);
   // Malky's line fills in a moment after the tiles. Keep its stop while it's still loading; tourShow skips it then if
   // it didn't turn green. Every other stop needs its feature on screen now.
@@ -1462,19 +1465,23 @@ async function startTour() {
   const hole = $$('div', { cls: 'tour-hole none' }), arrow = $$('div', { cls: 'tour-arrow', 'aria-hidden': 'true' });
   const card = $$('div', { cls: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-title', 'aria-describedby': 'tour-text' });
   const block = $$('div', { cls: 'tour-block', 'aria-hidden': 'true', onclick: e => e.stopPropagation() });
-  TOUR.box = { hole, arrow, card, block };
-  document.body.append(block, hole, card);
+  const live = $$('div', { cls: 'tour-live', 'aria-live': 'polite', 'aria-atomic': 'true' }); // screen readers hear each step
+  TOUR.box = { hole, arrow, card, block, live };
+  document.body.append(block, hole, card, live);
   // The page behind the card can't be reached with Tab or clicks while the tour is open.
   TOUR.inert = [document.querySelector('header.top'), document.querySelector('.wrap'), document.querySelector('nav.tabs')].filter(Boolean);
   TOUR.inert.forEach(n => { n.inert = true; });
-  window.addEventListener('resize', tourResize); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
+  TOUR.w = window.innerWidth; window.addEventListener('resize', tourResize); window.addEventListener('scroll', tourPlace, true); document.addEventListener('keydown', tourKey, true);
   // Numbers filling in can move the feature: keep the lit box and the card on it.
   try { TOUR.ro = new ResizeObserver(() => requestAnimationFrame(tourPlace)); TOUR.ro.observe(APP.main); } catch (e) { TOUR.ro = null; }
   tourShow(0);
 }
 // A rotated phone or a resized window can change which feature a stop points at (the side menu or the bottom tabs):
 // find it again, with its words, once the size settles.
-function tourResize() { tourPlace(); clearTimeout(TOUR.rt); TOUR.rt = setTimeout(() => { if (TOUR.on) tourShow(TOUR.i, 0, true); }, 250); }
+function tourResize() {
+  tourPlace(); const w = window.innerWidth; if (w === TOUR.w) return;
+  clearTimeout(TOUR.rt); TOUR.rt = setTimeout(() => { if (TOUR.on) { TOUR.w = window.innerWidth; tourShow(TOUR.i, 0, true); } }, 250);
+}
 function tourKey(e) {
   if (!TOUR.on) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTour(); }
@@ -1495,9 +1502,15 @@ function tourShow(i, dir, again) {
   if (!TOUR.on || !TOUR.box) return;
   if (i < 0) i = 0;
   if (i >= TOUR.stops.length) return endTour();
-  // The Malky stop is kept while its line loads; leave it out now if the line didn't turn green.
-  const st = TOUR.stops[i];
-  if (st.optional && !shown(st.el())) { TOUR.stops.splice(i, 1); return tourShow(dir < 0 ? i - 1 : i, dir, again); }
+  // The Malky stop is kept while its line loads; leave it out once the line has settled without turning green, or when
+  // its turn comes and it isn't there.
+  const settled = !document.querySelector('#ceo-main .tiles .mk.wait');
+  for (let k = TOUR.stops.length - 1; k >= 0; k--) {
+    const st = TOUR.stops[k];
+    if (st.optional && !shown(st.el()) && (settled || k === i)) { TOUR.stops.splice(k, 1); if (k < i || (k === i && dir < 0)) i--; }
+  }
+  if (i < 0) i = 0;
+  if (i >= TOUR.stops.length) return endTour();
   TOUR.i = i; const s = TOUR.stops[i]; const n = TOUR.stops.length;
   let el = s.el ? s.el() : null; if (el && !shown(el)) el = null;
   TOUR.el = el;
@@ -1507,14 +1520,21 @@ function tourShow(i, dir, again) {
     const bottomBar = isPhone() && document.querySelector('.tabs') ? document.querySelector('.tabs').getBoundingClientRect().height : 0;
     if (r.top < tb + 8 || r.bottom > window.innerHeight - bottomBar - 8) window.scrollBy(0, r.top - tb - Math.max(16, (window.innerHeight - tb - bottomBar - Math.min(r.height, 300)) / 3));
   }
-  const { card, arrow } = TOUR.box; card.textContent = '';
+  const { card, arrow, live } = TOUR.box;
+  const had = card.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  card.textContent = '';
   const last = i === n - 1;
   const dots = $$('div', { cls: 'tour-dots', 'aria-hidden': 'true' }, Array.from({ length: n }, (_, k) => $$('i', { cls: k === i ? 'on' : '' })));
-  const next = $$('button', { cls: 'btn main', type: 'button', onclick: () => tourShow(i + 1, 1) }, last ? 'Done' : 'Next');
-  card.append(arrow, $$('button', { cls: 'tour-x', type: 'button', 'aria-label': 'Close the tour', onclick: () => endTour() }, '×'),
-    $$('div', { 'aria-live': 'polite' }, $$('h3', { id: 'tour-title', text: s.title }), $$('p', { id: 'tour-text', text: textOf(s.text) })), dots,
-    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', onclick: () => tourShow(i - 1, -1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', onclick: () => endTour() }, 'Skip'), next));
-  tourPlace(); if (!again || !card.contains(document.activeElement)) next.focus({ preventScroll: true });
+  const next = $$('button', { cls: 'btn main', type: 'button', 'data-k': 'next', onclick: () => tourShow(i + 1, 1) }, last ? 'Done' : 'Next');
+  const words = textOf(s.text);
+  // The arrow stays a direct child of the card so it shows past the edge; only the inside scrolls on a short screen.
+  card.append(arrow, $$('div', { cls: 'tour-body' }, $$('button', { cls: 'tour-x', type: 'button', 'data-k': 'x', 'aria-label': 'Close the tour', onclick: () => endTour() }, '×'),
+    $$('h3', { id: 'tour-title', text: s.title }), $$('p', { id: 'tour-text', text: words }), dots,
+    $$('div', { cls: 'tour-row' }, $$('span', { cls: 'tour-n', text: (i + 1) + ' of ' + n }), i > 0 ? $$('button', { cls: 'btn', type: 'button', 'data-k': 'back', onclick: () => tourShow(i - 1, -1) }, 'Back') : $$('button', { cls: 'btn', type: 'button', 'data-k': 'skip', onclick: () => endTour() }, 'Skip'), next)));
+  if (!again) live.textContent = 'Step ' + (i + 1) + ' of ' + n + '. ' + s.title + '. ' + words;
+  tourPlace();
+  const keep = again && had ? card.querySelector('[data-k="' + had + '"]') : null;
+  (keep || next).focus({ preventScroll: true });
 }
 // Puts the lit-up box on the feature and the card beside it, with the arrow on the card's edge lined up with the
 // feature's middle. Tries below, above, right, left, in that order, and keeps the card on screen.
