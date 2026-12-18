@@ -149,6 +149,20 @@ function malkyRows(from, to) {
     return j;
   });
 }
+// The day's PHP and IOP group check (0.7.0, web app only): each person's group mark, whether their note is signed, and
+// for an absence the reason's category, from the app's server (/api/daycheck). Never a note's words. A problem comes back
+// as { problem } so the Today page can say so; it never stops the page.
+function dayCheck(iso) {
+  if (!WEB) return Promise.resolve(null);
+  return cached('daycheck:' + iso, async () => {
+    const r = await fetch('/api/daycheck?day=' + iso, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', headers: JH });
+    if (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400) || /text\/html/i.test(r.headers.get('content-type') || '')) throw new SignedOut();
+    let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) return { problem: (j && j.problem) || 'Couldn’t read the group sessions (' + r.status + ').' };
+    if (!j || !Array.isArray(j.rows)) return { problem: 'The dashboard server didn’t send the group sessions.' };
+    return j;
+  });
+}
 // Billing lists (the same lists the Claims, Charges and Payments dashboards show)
 const DT = '?draw=1&start=0&length=5000';
 const MONEY_FEEDS = { cq: '/financialdashboard/claimsqueue/datatables', chg: '/financialdashboard/chargesqueue/datatables', dra: '/claimsdashboard/drafted/datatables', rej: '/claimsdashboard/rejected/datatables', den: '/claimsdashboard/denials/datatables', inp: '/claimsdashboard/inprocess/datatables', era: '/insurancepayment/unallocatedinsurance/datatables' };

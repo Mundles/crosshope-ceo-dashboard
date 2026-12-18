@@ -1,6 +1,9 @@
 
 // ---------- Today's check-in ----------
 // Who is on today's PHP and IOP list and who has been marked attended, from LightningStep's Attendance page lists.
+// 0.7.0 (web app): the day's group check under it: who was absent and why (excused or not, and the reason from the
+// absence note), who was discharged, nobody marked, and on a finished day whose note isn't signed, with an "Up to date"
+// line once Christy, Tamara and Connie have done their part. Read only.
 RENDER.today = async box => {
   const todayIso = isoD(today0());
   const pick = APP.params.get('d') && /^\d{4}-\d{2}-\d{2}$/.test(APP.params.get('d')) ? APP.params.get('d') : todayIso;
@@ -24,8 +27,57 @@ RENDER.today = async box => {
     $$('div', { cls: 'lists' },
       $$('div', {}, $$('div', { style: 'display:flex;gap:8px;align-items:center' }, status('ok', 'Marked present'), $$('b', { text: String(b.marked.length) })), b.marked.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.marked.map(n => $$('li', { text: n }))) : $$('p', { cls: 'note', text: 'Nobody marked yet.' })),
       $$('div', {}, $$('div', { style: 'display:flex;gap:8px;align-items:center' }, status(b.open.length ? (hol && !day.attended.length ? 'info' : isToday ? 'watch' : 'need') : 'ok', 'Not marked'), $$('b', { text: String(b.open.length) })), b.open.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.open.map(n => $$('li', { text: n }))) : $$('p', { cls: 'note', text: 'Everyone on the list is marked.' })))); };
-  box.append($$('div', { cls: 'grid2e' }, listCard('PHP'), listCard('IOP')));
-  box.append($$('p', { cls: 'note', text: '"Marked present" means someone marked the person attended (in the group or at check-in). "Not marked" can mean absent, or not marked yet. A day with no mark gets no charge.' }));
+  const gcBox = $$('div', { style: 'margin-top:16px' }); box.append(gcBox);
+  const grid = $$('div', { cls: 'grid2e' }, listCard('PHP'), listCard('IOP')); box.append(grid);
+  const gcNote = $$('p', { cls: 'note', text: '"Marked present" means someone marked the person attended (in the group or at check-in). "Not marked" can mean absent, or not marked yet. A day with no mark gets no charge.' });
+  box.append(gcNote);
+  if (WEB && isWeekday(dt) && !(hol && !day.attended.length)) fillGroupCheck(gcBox, grid, gcNote, day, pick, todayIso);
   box.append(foot('From LightningStep’s Attendance page lists for ' + usDate(dt) + ', CrossHope (location 21). Test patients are left out.'));
   if (isToday) APP.timers.push(setInterval(() => { if (document.visibilityState === 'visible' && APP.page === 'today') { CACHE.delete('day:' + pick); route(); } }, 5 * 60e3));
 };
+
+// The day's group check (0.7.0, web app): fills in after the page shows; nothing here holds the page up.
+function fillGroupCheck(gcBox, grid, gcNote, day, pick, todayIso) {
+  const myRoute = ROUTE_N, isToday = pick === todayIso;
+  gcBox.append($$('p', { cls: 'note', text: 'Checking the group sessions for absences, reasons and notes…' }));
+  Promise.all([dayCheck(pick), discharges(pick, todayIso)]).then(([chk, dcs]) => {
+    if (myRoute !== ROUTE_N) return;
+    gcBox.textContent = '';
+    if (!chk || chk.problem) { gcBox.append($$('div', { cls: 'info', text: 'Couldn’t check the group sessions: ' + ((chk && chk.problem) || 'no answer') + ' The lists below are from the Attendance page only.' })); return; }
+    const G = groupCheckBoard(day.enrolled, day.attended, chk, dcs, { day: pick, finished: pick < todayIso });
+    gcBox.append(groupCheckStatus(G, isToday));
+    grid.replaceWith($$('div', { cls: 'grid2e' }, groupCheckCard(G, 'PHP', isToday), groupCheckCard(G, 'IOP', isToday)));
+    gcNote.textContent = '"Absent" comes from the group session marks: Excused or Not excused, with the reason Christy or Tamara picked on the absence note. "Not marked" means nobody marked the person present or absent. On a finished day, "note not signed" means the group note isn’t written and signed yet. Read only: the dashboard never changes LightningStep.' + (pick < '2026-12-17' ? ' Absence reasons started Dec 17, 2026, so earlier absences show "Not given".' : '');
+  }).catch(err => {
+    if (myRoute !== ROUTE_N) return;
+    console.error(err); gcBox.textContent = '';
+    if (err && err.signedOut) gcBox.append($$('div', { cls: 'info' }, 'Your Microsoft sign-in ended, so the group sessions couldn’t be checked. ', $$('a', { cls: 'btn small', href: mkSignInHref(), onclick: mkRemember, style: 'margin-left:6px' }, 'Sign in again')));
+    else gcBox.append($$('div', { cls: 'info', text: 'Couldn’t check the group sessions: ' + (err && err.message) }));
+  });
+}
+function groupCheckStatus(G, isToday) {
+  const n = G.n, todo = groupCheckTodo(G);
+  const counts = n.absent + ' absent' + (n.discharged ? ', ' + n.discharged + ' discharged' : '') + ', ' + n.notMarked + ' not marked';
+  if (!n.sessions) return $$('div', { cls: 'info' }, $$('b', { text: 'No PHP or IOP group session in LightningStep for this day. ' }), 'Without one there are no group marks, absence reasons or group notes. Connie (or whoever ran group) makes the session in LightningStep.');
+  if (isToday) return $$('div', { cls: 'info' }, $$('b', { text: 'Group is today. ' }), 'So far: ' + counts + '. Absences and reasons fill in as Christy marks them; notes are checked once the day is over. Tamara’s Morning check finishes the day tomorrow morning.');
+  if (G.upToDate) return $$('div', { cls: 'info', style: 'background:var(--okBg);border-color:var(--ok);color:var(--ok)' }, $$('b', { text: '✓ Up to date. ' }), 'Everyone on the PHP and IOP list is marked, every absence has a reason, and every group note is signed. ' + counts + '.');
+  return $$('div', { cls: 'info', style: 'background:var(--watchBg);border-color:var(--watch);color:#7c2d12' },
+    $$('b', { text: 'Not up to date yet. ' }), 'Still open:',
+    $$('ul', { style: 'margin:6px 0 0 18px;padding:0' }, todo.map(t => $$('li', {}, t.text + ' ', $$('span', { style: 'color:var(--text2)', text: '· ' + t.who })))));
+}
+function groupCheckCard(G, prog, isToday) {
+  const b = G[prog];
+  const head = (kind, word, count, first) => $$('div', { style: 'display:flex;gap:8px;align-items:center' + (first ? '' : ';margin-top:12px') }, status(kind, word), $$('b', { text: String(count) }));
+  const small = (t, warn) => $$('span', { cls: warn ? 'warn' : '', style: warn ? 'font-weight:600' : 'color:var(--text2)', text: t });
+  const presentLi = x => $$('li', {}, x.name, x.groupSaysAbsent ? small(' · group says absent', true) : null, x.noteOpen ? small(x.note === 'none' ? ' · no group note' : x.note === 'unread' ? ' · note couldn’t be read' : ' · note not signed', true) : null);
+  const absentLi = x => $$('li', {}, x.name, small(' · ' + x.kindWord + ': '), x.noReason ? small(x.reason, true) : small(x.reason), x.otherList ? small(' (that reason belongs to the other list: check the mark)', true) : null);
+  const left = $$('div', {}, head('ok', 'Marked present', b.present.length, true), b.present.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.present.map(presentLi)) : $$('p', { cls: 'note', text: 'Nobody marked present.' }));
+  const right = $$('div', {},
+    head(b.absent.length ? (b.absent.some(x => x.noReason) ? 'watch' : 'info') : 'ok', 'Absent', b.absent.length, true),
+    b.absent.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.absent.map(absentLi)) : $$('p', { cls: 'note', text: 'Nobody marked absent.' }),
+    head(b.notMarked.length ? (isToday ? 'watch' : 'need') : 'ok', 'Not marked', b.notMarked.length),
+    b.notMarked.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.notMarked.map(x => $$('li', { text: x.name }))) : $$('p', { cls: 'note', text: 'Everyone on the list is marked.' }),
+    b.discharged.length ? head('info', 'Discharged', b.discharged.length) : null,
+    b.discharged.length ? $$('ul', { cls: 'plist', style: 'columns:1' }, b.discharged.map(x => $$('li', {}, x.name, small(' · ' + usDate(fromIso(x.date)) + (x.type ? ', ' + x.type.replace(/^discharge\s+/i, '') : ''))))) : null);
+  return $$('section', { cls: 'card' }, $$('h2', { text: prog, style: 'margin-bottom:4px' }), b.sessions > 1 ? $$('p', { cls: 'note', text: b.sessions + ' group sessions that day; marks from all of them are counted.' }) : null, $$('div', { cls: 'lists' }, right, left));
+}

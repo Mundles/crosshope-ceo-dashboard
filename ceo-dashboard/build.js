@@ -22,6 +22,7 @@ const PARTS = [
   'shared/compare.js',            // compared with the stretch before (tested)
   'shared/board.js',              // board summary figures (tested)
   'shared/malky-match.js',        // checked against Malky's sheet (tested)
+  'shared/day-check.js',          // the day's group check: absences, reasons, notes (tested)
   'core/node-exports.js',         // node tests stop here
   'core/data.js',                 // reading LightningStep (read only)
   'core/ui.js',                   // look and building blocks

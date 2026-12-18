@@ -87,7 +87,7 @@ table.t tfoot th,table.t tfoot td{font-weight:700;background:var(--soft);border-
 table.t tbody tr:hover td,table.t tbody tr:hover th{background:var(--soft)}
 .warn{color:var(--watch);font-weight:600}
 .st{display:inline-block;flex:none;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
-.st.need{color:var(--need);background:var(--needBg)}.st.watch{color:var(--watch);background:var(--watchBg)}.st.ok{color:var(--ok);background:var(--okBg)}.st.info{color:#374151;background:var(--hover)}
+.st.need{color:var(--need);background:var(--needBg)}.st.watch{color:var(--watch);background:var(--watchBg)}.st.ok{color:var(--ok);background:var(--okBg)}.st.info{color:#374151;background:var(--hover);margin:0;border:0;padding:2px 9px;font-size:12px;border-radius:999px}
 .eye{display:flex;flex-direction:column;gap:10px}
 .eye a,.eye div.it{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--text)}
 .eye a:hover{background:var(--soft);color:var(--text)}
