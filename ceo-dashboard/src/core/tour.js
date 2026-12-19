@@ -100,6 +100,7 @@ const TOUR_STOPS = [
     text: () => isPhone() ? 'Under More: the Board summary (a month against the month before, ready to print or email), Money, and Build a report with Excel.' : 'A month against the month before, ready to print or email. Build a report, just below, makes any report with Excel and CSV.' },
   { title: 'Refresh', el: () => document.querySelector('.top .refresh'), text: 'Each page loads fresh from LightningStep when you open it. Refresh pulls everything again.' },
   { title: 'Light or dark', el: () => APP.themeBtn, text: 'Tap here for Light, Dark, or Match this device to follow your phone’s or computer’s own setting. Your choice stays on this device.' },
+  { title: 'Ask for a change', el: () => APP.fbBtn, text: 'Want something added, or did something look wrong? Tap here to tell Mendy. Type it, add a screenshot, or record a voice memo.' },
   { title: 'See this again anytime', el: () => APP.helpBtn, text: 'Tap the question mark to go through this tour again.' }
 ];
 const TOUR = { on: false, i: 0, stops: [], el: null, box: null, offered: false, run: 0, inert: [], ro: null, rt: 0, w: 0 };

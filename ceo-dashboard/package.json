@@ -5,6 +5,6 @@
   "scripts": {
     "build": "node build.js",
     "check": "node build.js --check",
-    "test": "node --test tests/numbers.test.js tests/census.test.js tests/compare.test.js tests/malky.test.js tests/day-check.test.js"
+    "test": "node --test tests/numbers.test.js tests/census.test.js tests/compare.test.js tests/malky.test.js tests/day-check.test.js tests/feedback.test.js"
   }
 }

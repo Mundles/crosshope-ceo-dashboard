@@ -1,5 +1,14 @@
 # Changes
 
+## 0.9.0 (18 Dec 2026): Request a feature or report a problem
+- A speech-bubble button next to the question mark on every page (web app). It opens a form: Request a feature or Report a problem, her words, up to 4 pictures or screenshots, a voice memo of up to 2 minutes, and a picture of the page (tick box).
+- The visit's activity goes with it: pages opened, each read with its status and time, errors. Kept in memory only; nothing is stored in the browser.
+- The web app's server turns the voice memo into text and emails it all from the person's own Microsoft account to Mendy.
+- New Requests page, Mendy only: reads the request emails back from his mailbox.
+- The tour has a stop for the new button.
+- Top bar: with four round buttons, the "Updated" time moves into the Refresh button's tooltip between 761 and 1079 px and on phones under 541 px, the "CEO Dashboard" chip hides up to 1259 px, and phones under 360 px get slightly smaller buttons. Checked at every width from 320 to 1600 px: nothing wraps.
+- Requests page: the voice memo loads as a blob so it plays on iPhone Safari.
+
 ## 0.4.0 (17 Dec 2026): compared with before, Board summary
 - Every tile on Home, Attendance and Census and stays gets an up or down line against the same stretch before (month so far vs the same days last month; a whole month vs the month before; week and day vs 7 days earlier; your own dates vs the same length just before). Stretches that reach today compare finished days only, and say which dates. Year to date has none (no CrossHope history before 2026).
 - New Board summary page: any month against the month before, or this month so far. One printed page, PDF, Excel, or copy for email. Counts only.

@@ -7,7 +7,7 @@ const READ_POSTS = ['/home/census', '/attendance/enrolleddatatable', '/attendanc
 const XH = { 'X-Requested-With': 'XMLHttpRequest' };
 const JH = Object.assign({ Accept: 'application/json' }, XH);
 class SignedOut extends Error { constructor() { super('LightningStep signed you out'); this.signedOut = true; } }
-const SESSION = { csrf: null, user: '', at: 0 };
+const SESSION = { csrf: null, user: '', at: 0, admin: false };
 const looksSignedOut = (r, t) => /\/auth\/login|\/login\b/.test(r.url || '') || /name="password"/.test(t || '');
 
 // Web app (WEB): every read goes to the app's own server, which checks the Microsoft sign-in and passes only these
@@ -27,7 +27,7 @@ async function webFetch(u, init) {
 const webJson = async r => { const t = await r.text(); if (!/^\s*[\{\[]/.test(t)) throw new Error('The dashboard server didn’t send data'); return JSON.parse(t); };
 async function boot(force) {
   if (SESSION.csrf && !force && Date.now() - SESSION.at < 20 * 60e3) return SESSION;
-  if (WEB) { const j = await webJson(await webFetch('/api/me', { headers: JH })); SESSION.csrf = 'web'; SESSION.user = j.name || ''; SESSION.at = Date.now(); return SESSION; }
+  if (WEB) { const j = await webJson(await webFetch('/api/me', { headers: JH })); SESSION.csrf = 'web'; SESSION.user = j.name || ''; SESSION.admin = !!j.admin; SESSION.at = Date.now(); return SESSION; }
   const r = await fetch('/home', { credentials: 'include', headers: XH }); const h = await r.text();
   if (looksSignedOut(r, h)) throw new SignedOut();
   SESSION.csrf = (h.match(/name="csrf-token" content="([^"]+)"/) || [])[1] || null;

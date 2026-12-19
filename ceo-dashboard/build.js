@@ -23,12 +23,14 @@ const PARTS = [
   'shared/board.js',              // board summary figures (tested)
   'shared/malky-match.js',        // checked against Malky's sheet (tested)
   'shared/day-check.js',          // the day's group check: absences, reasons, notes (tested)
+  'shared/feedback-rules.js',     // the feature/problem button: voice memo WAV, session log (tested)
   'core/node-exports.js',         // node tests stop here
   'core/data.js',                 // reading LightningStep (read only)
   'core/ui.js',                   // look and building blocks
   'core/malky-ui.js',             // Malky's sheet on the pages (web app only)
   'core/frame.js',                // the dashboard page: top bar, menu, pages, address
   'core/tour.js',                 // light and dark, and the first-visit tour (0.8.0)
+  'core/feedback.js',             // "Request a feature or report a problem" (0.9.0, web app only)
   'pages/home.js',
   'pages/today.js',
   'pages/attendance.js',
@@ -36,6 +38,7 @@ const PARTS = [
   'pages/board.js',
   'pages/money.js',
   'pages/report.js',
+  'pages/requests.js',            // Mendy's Requests page (0.9.0, web app only)
   'core/launcher.js',             // the button in LightningStep's top bar
   'core/start.js'
 ];

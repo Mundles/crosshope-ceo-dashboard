@@ -1,6 +1,6 @@
 
 // ---------- the dashboard page (on LightningStep's robots.txt page, opened at #ceo/...) ----------
-const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [], themeBtn: null, helpBtn: null };
+const APP = { page: 'home', period: 'month', params: new URLSearchParams(), loadedAt: null, main: null, nav: null, tabs: null, seg: null, upd: null, timers: [], themeBtn: null, helpBtn: null, fbBtn: null };
 const PAGES = [
   { id: 'home', name: 'Home', icon: 'home', period: true },
   { id: 'today', name: "Today's check-in", icon: 'today' },
@@ -8,7 +8,9 @@ const PAGES = [
   { id: 'census', name: 'Census and stays', icon: 'census' },
   { id: 'money', name: 'Money and follow-through', icon: 'money' },
   { id: 'board', name: 'Board summary', icon: 'board' },
-  { id: 'report', name: 'Build a report', icon: 'report' }
+  { id: 'report', name: 'Build a report', icon: 'report' },
+  // 0.9.0: the requests sent with the feature/problem button, from Mendy's mailbox. Only he sees this page.
+  { id: 'requests', name: 'Requests', icon: 'inbox', admin: true }
 ];
 // 0.5.0: on a phone the side menu becomes tabs at the bottom; the rest of the pages sit under More.
 const TABS = [['home', 'Home', 'home'], ['today', 'Check-in', 'today'], ['attendance', 'Attendance', 'attend'], ['census', 'Census', 'census']];
@@ -39,8 +41,11 @@ function buildFrame() {
   const refresh = $$('button', { cls: 'btn refresh', type: 'button', 'aria-label': 'Refresh', onclick: () => { clearCache(); route(); } }, svgIcon(ICON.refresh, 16), $$('span', { cls: 'lbl', text: 'Refresh' }));
   APP.themeBtn = $$('button', { cls: 'ibtn theme', type: 'button', onclick: toggleThemeMenu });
   APP.helpBtn = $$('button', { cls: 'ibtn help', type: 'button', 'aria-label': 'Take the tour', title: 'Take the tour', onclick: startTour }, svgIcon(ICON.help, 20));
+  // 0.9.0: "Request a feature or report a problem", next to the question mark on every page (web app only).
+  APP.fbBtn = WEB ? $$('button', { cls: 'ibtn fb', type: 'button', 'aria-label': 'Request a feature or report a problem', title: 'Request a feature or report a problem', onclick: fbOpen }, svgIcon(ICON.chat, 20)) : null;
   applyTheme();
-  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.helpBtn);
+  APP.refreshBtn = refresh;
+  const top = $$('header', { cls: 'top' }, $$('a', { cls: 'brand', href: hashFor('home', { p: APP.period }), 'aria-label': 'CrossHope CEO Dashboard home' }, LOGO(), $$('span', { cls: 'chip', text: 'CEO Dashboard' })), $$('div', { cls: 'sp' }), APP.seg, APP.upd, refresh, APP.themeBtn, APP.fbBtn, APP.helpBtn);
   APP.nav = $$('nav', { cls: 'side', 'aria-label': 'Dashboard pages' });
   APP.main = $$('main', { id: 'ceo-main' });
   APP.tabs = $$('nav', { cls: 'tabs', 'aria-label': 'Main pages' });
@@ -63,7 +68,7 @@ function paintTabs() {
 }
 function paintNav() {
   const n = APP.nav; n.innerHTML = '';
-  PAGES.forEach(p => n.append($$('a', { href: hashFor(p.id, p.period ? { p: APP.period } : null), 'aria-current': APP.page === p.id ? 'page' : null }, svgIcon(ICON[p.icon], 18), p.name)));
+  PAGES.filter(p => !p.admin || SESSION.admin).forEach(p => n.append($$('a', { href: hashFor(p.id, p.period ? { p: APP.period } : null), 'aria-current': APP.page === p.id ? 'page' : null }, svgIcon(ICON[p.icon], 18), p.name)));
   const saved = savedReports();
   if (saved.length) { n.append($$('div', { cls: 'div' }), $$('div', { cls: 'lbl', text: 'Your saved reports' })); saved.forEach(s => n.append($$('a', { cls: 'saved', href: hashFor('report', { saved: s.id }) }, s.name))); }
   n.append($$('div', { cls: 'div' }), WEB ? $$('a', { href: lsHref('/home'), target: '_blank', rel: 'noopener' }, svgIcon(ICON.ext, 18), 'Open LightningStep') : $$('a', { href: '/home' }, svgIcon(ICON.back, 18), 'Back to LightningStep'),
@@ -74,7 +79,7 @@ function paintSeg(show) {
   APP.seg.innerHTML = ''; APP.seg.style.display = show ? '' : 'none'; if (!show) return;
   PERIOD_KEYS.forEach(k => APP.seg.append($$('button', { type: 'button', 'aria-pressed': String(APP.period === k), text: periodRange(k).label, onclick: () => { APP.period = k; go(APP.page, Object.assign(Object.fromEntries(APP.params), { p: k })); } })));
 }
-function stamp() { APP.loadedAt = new Date(); APP.upd.textContent = 'Updated ' + time12(APP.loadedAt); }
+function stamp() { APP.loadedAt = new Date(); APP.upd.textContent = 'Updated ' + time12(APP.loadedAt); if (APP.refreshBtn) APP.refreshBtn.title = 'Refresh (updated ' + time12(APP.loadedAt) + ')'; }
 function showError(e) {
   APP.main.innerHTML = '';
   if (e && e.signedOut && WEB) APP.main.append($$('div', { cls: 'banner', role: 'alert' }, 'Your Microsoft sign-in ended. ', $$('a', { href: mkSignInHref(), onclick: mkRemember, text: 'Sign in again' }), '.'));
@@ -92,6 +97,7 @@ async function route() {
   APP.main.innerHTML = ''; APP.main.append(loadingBox());
   try {
     await boot(); paintNav();
+    if (page.admin && !SESSION.admin) { go('home', { p: APP.period }); return; }
     const box = $$('div'); await RENDER[APP.page](box);
     if (me !== ROUTE_N) return;
     APP.main.innerHTML = ''; APP.main.append(box); stamp(); if (!TOUR.on) window.scrollTo(0, 0);
