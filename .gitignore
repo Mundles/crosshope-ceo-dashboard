@@ -2,3 +2,4 @@ node_modules/
 *.xlsx
 *.csv
 .DS_Store
+ceo-dashboard/tests/ui/shots/
