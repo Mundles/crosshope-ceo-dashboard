@@ -97,7 +97,7 @@ async function fbRecStart() {
   const r = { stream, ctx, srcNode, proc, chunks, rate: ctx.sampleRate, t0: Date.now(), peak: 0 };
   proc.onaudioprocess = e => {
     const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
-    if (r.peak === 0) for (let i = 0; i < d.length; i += 64) { const v = Math.abs(d[i]); if (v > r.peak) r.peak = v; }
+    if (r.peak === 0) for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > 0) { r.peak = v; break; } }
   };
   srcNode.connect(proc); proc.connect(ctx.destination); // the processor's own output stays silent
   return r;
@@ -164,7 +164,7 @@ function fbOpen() {
     }
     st.timer = setInterval(() => { if (!st.rec) return; if ((Date.now() - st.rec.t0) / 1000 >= FB_LIMITS.voiceSeconds) stopRec(); else paintVoice(); }, 500);
     // A phone can hand over a microphone that sends nothing (iPhone sometimes leaves the sound paused). A real
-    // microphone always picks up a little sound, so nothing at all after 2 seconds means stop and say so, before she
+    // microphone always picks up a little sound, so nothing at all after 3 seconds means stop and say so, before she
     // talks for 2 minutes into nothing.
     const mine = st.rec;
     setTimeout(async () => {
@@ -173,7 +173,7 @@ function fbOpen() {
       try { await fbRecStop(mine); } catch (e) { /* stopped */ }
       paintVoice(); paintSend();
       msg('The microphone isn’t sending any sound. Tap Record a voice memo again, or type instead.');
-    }, 2000);
+    }, 3000);
     paintVoice(); paintSend();
   }
   async function stopRec() {
@@ -219,6 +219,7 @@ function fbOpen() {
   async function send() {
     if (sendBtn.disabled) return;
     st.sending = true; paintSend(); msg(st.voice ? 'Sending… turning the voice memo into text can take up to a minute.' : 'Sending…');
+    let posted = false;
     try {
       await Promise.race([pagePic, new Promise(r => setTimeout(r, 4000))]);
       const body = {
@@ -228,6 +229,7 @@ function fbOpen() {
         audio: st.voice ? { type: 'audio/wav', seconds: Math.round(st.voice.seconds * 10) / 10, data: await fbB64(st.voice.blob) } : null,
         session: fbSession()
       };
+      posted = true;
       const j = await webJson(await webFetch('/api/feedback', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, JH), body: JSON.stringify(body) }));
       st.sending = false;
       card.innerHTML = '';
@@ -242,8 +244,8 @@ function fbOpen() {
       if (e && (e.signedOut || /sign in again/i.test(String(e.message || '')))) {
         msg('Your Microsoft sign-in needs renewing, so it wasn’t sent. Copy what you wrote first (signing in again clears this form), then ');
         msgBox.append($$('a', { href: mkSignInHref(), onclick: () => mkRemember() }, 'sign in again'), '.');
-      } else if (e instanceof TypeError) msg('The connection dropped. It may have gone through anyway, so send it again only if Mendy says he didn’t get it.');
-      else msg('It wasn’t sent: ' + ((e && e.message) || 'something went wrong') + '. Try again in a moment.');
+      } else if (posted && e instanceof TypeError) msg('The connection dropped. It may have gone through anyway, so send it again only if Mendy says he didn’t get it.');
+      else { const m = String((e && e.message) || 'something went wrong').replace(/\.+$/, ''); msg('It wasn’t sent: ' + m + (/try again/i.test(m) ? '.' : '. Try again in a moment.')); }
     }
   }
 

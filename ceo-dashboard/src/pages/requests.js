@@ -76,8 +76,10 @@ function paintDetail(box, d) {
 
 function rqViewer(src, name) {
   const back = document.activeElement;
-  const close = () => { document.removeEventListener('keydown', key, true); v.remove(); if (back && back.focus) try { back.focus(); } catch (e) { /* gone */ } };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { document.removeEventListener('keydown', key, true); window.removeEventListener('hashchange', close); v.remove(); if (back && back.focus) try { back.focus(); } catch (e) { /* gone */ } };
+  // Esc closes; Tab stays on the Close button (the only thing on top); going to another page closes it.
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Tab') { e.preventDefault(); v.querySelector('button').focus(); } };
+  window.addEventListener('hashchange', close);
   const v = $$('div', { cls: 'rq-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': name, onclick: close },
     $$('img', { src, alt: name }), $$('button', { type: 'button', cls: 'ibtn rq-view-x', 'aria-label': 'Close' }, svgIcon(ICON.x, 18)));
   document.body.append(v); document.addEventListener('keydown', key, true); v.querySelector('button').focus();
