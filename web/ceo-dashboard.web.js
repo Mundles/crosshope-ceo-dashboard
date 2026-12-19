@@ -1159,7 +1159,7 @@ html[data-theme="dark"] .board table.bt thead th{color:#C9D8EA}html[data-theme="
 .tour-arrow{position:absolute;width:16px;height:16px;background:var(--card);transform:rotate(45deg);border-radius:3px}
 .tour-dots{display:flex;gap:5px;margin:0 0 12px}.tour-dots i{width:7px;height:7px;border-radius:9px;background:var(--line2)}.tour-dots i.on{background:var(--blue);width:18px}
 
-.fb-wrap{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px}.fb-scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}.fb-card{position:relative;width:560px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto;background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 20px 16px;display:flex;flex-direction:column;gap:12px}.fb-head{display:flex;align-items:flex-start;gap:10px}.fb-head h2,.fb-card>h2{margin:0;font-size:18px;line-height:1.3;display:flex;align-items:center;gap:8px;flex:1}.fb-close{flex:0 0 auto}.fb-kind{align-self:flex-start;flex-wrap:wrap}.fb-lbl{font-weight:600;font-size:14px;margin-bottom:-6px}.fb-card textarea{width:100%;min-height:110px;resize:vertical;font:inherit;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text)}.fb-card textarea:focus{outline:2px solid var(--blue);outline-offset:1px}.fb-voice{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fb-voice audio{height:36px;max-width:100%;flex:1 1 220px}.fb-dot{width:12px;height:12px;border-radius:50%;background:#DC2626;animation:fbpulse 1s infinite}@keyframes fbpulse{50%{opacity:.35}}.fb-clock{font-variant-numeric:tabular-nums;color:var(--text2);font-size:14px}.fb-hint{color:var(--text2);font-size:13px}.fb-pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.fb-thumb{position:relative;width:84px;height:84px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}.fb-thumb img{width:100%;height:100%;object-fit:cover}.fb-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(17,24,39,.75);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}.fb-add{cursor:pointer}.fb-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.fb-page{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fb-page label.c{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.fb-page input{width:20px;height:20px}.fb-pageimg{width:120px;max-height:90px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:8px}.fb-auto{font-size:13.5px;color:var(--text2)}.fb-auto summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}.fb-auto summary::-webkit-details-marker{display:none}.fb-auto summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}.fb-auto[open] summary::before{transform:rotate(45deg)}.fb-auto ul{margin:6px 0 0;padding-left:20px}.fb-msg{margin:0;min-height:1.2em;font-size:14px;color:var(--need)}.fb-msg.good{color:var(--ok)}.fb-heard{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}.fb-foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.fb-foot .btn{min-height:42px;padding:9px 16px}.btn:disabled{opacity:.5;cursor:not-allowed}@media (max-width:760px){.fb-wrap{padding:0;align-items:stretch}.fb-card{width:100%;max-height:none;height:100%;border-radius:0;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}.fb-foot .btn{flex:1}}.rq-list{display:flex;flex-direction:column;gap:8px}.rq-row{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit}.rq-row:hover{background:var(--hover)}.rq-row[aria-current="true"]{border-color:var(--blueLine);background:var(--blueBg)}.rq-row .rq-k{flex:0 0 auto}.rq-row .rq-w{flex:1;min-width:0}.rq-row .rq-s{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rq-row .rq-m{color:var(--text2);font-size:13px}.rq-pics{display:flex;flex-wrap:wrap;gap:10px}.rq-pics img{max-width:260px;max-height:200px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.rq-detail h2{margin:0 0 6px;font-size:18px}.rq-detail h3{margin:16px 0 6px;font-size:15px}.rq-detail audio{width:100%;max-width:420px}.rq-quote{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rq-detail details{margin-top:8px}.rq-detail summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.rq-detail .tblbox{max-height:320px}html[data-theme="dark"] .fb-scrim{background:rgba(0,0,0,.6)}html[data-theme="dark"] .fb-card{box-shadow:0 0 0 1px var(--line2),0 18px 50px rgba(0,0,0,.6)}html[data-theme="dark"] .fb-card textarea{background:var(--soft);border-color:var(--line2)}
+.fb-wrap{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px}.fb-scrim{position:absolute;inset:0;background:rgba(15,23,42,.45)}.fb-card{position:relative;width:560px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto;background:var(--card);color:var(--text);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35);padding:18px 20px 16px;display:flex;flex-direction:column;gap:12px}.fb-head{display:flex;align-items:flex-start;gap:10px}.fb-head h2,.fb-card>h2{margin:0;font-size:18px;line-height:1.3;display:flex;align-items:center;gap:8px;flex:1}.fb-close{flex:0 0 auto}.fb-kind{align-self:flex-start;flex-wrap:wrap}.fb-lbl{font-weight:600;font-size:14px;margin-bottom:-6px}.fb-card textarea{width:100%;min-height:110px;resize:vertical;font:inherit;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--card);color:var(--text)}.fb-card textarea:focus{outline:2px solid var(--blue);outline-offset:1px}.fb-voice{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fb-voice audio{height:36px;max-width:100%;flex:1 1 220px}.fb-dot{width:12px;height:12px;border-radius:50%;background:#DC2626;animation:fbpulse 1s infinite}@keyframes fbpulse{50%{opacity:.35}}.fb-clock{font-variant-numeric:tabular-nums;color:var(--text2);font-size:14px}.fb-hint{color:var(--text2);font-size:13px}.fb-pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.fb-thumb{position:relative;width:84px;height:84px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}.fb-thumb img{width:100%;height:100%;object-fit:cover}.fb-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(17,24,39,.75);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}.fb-add{cursor:pointer}.fb-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.fb-page{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fb-page label.c{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:40px}.fb-page input{width:20px;height:20px}.fb-pageimg{width:120px;max-height:90px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:8px}.fb-auto{font-size:13.5px;color:var(--text2)}.fb-auto summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}.fb-auto summary::-webkit-details-marker{display:none}.fb-auto summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}.fb-auto[open] summary::before{transform:rotate(45deg)}.fb-auto ul{margin:6px 0 0;padding-left:20px}.fb-msg{margin:0;min-height:1.2em;font-size:14px;color:var(--need)}.fb-msg.good{color:var(--ok)}.fb-heard{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}.fb-foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.fb-foot .btn{min-height:42px;padding:9px 16px}.btn:disabled{opacity:.5;cursor:not-allowed}@media (max-width:760px){.fb-wrap{padding:0;align-items:stretch}.fb-card{width:100%;max-height:none;height:100%;border-radius:0;padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}.fb-foot .btn{flex:1}}.rq-list{display:flex;flex-direction:column;gap:8px}.rq-row{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit}.rq-row:hover{background:var(--hover)}.rq-row[aria-current="true"]{border-color:var(--blueLine);background:var(--blueBg)}.rq-row .rq-k{flex:0 0 auto}.rq-row .rq-w{flex:1;min-width:0}.rq-row .rq-s{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rq-row .rq-m{color:var(--text2);font-size:13px}.rq-pics{display:flex;flex-wrap:wrap;gap:10px}.rq-pics img{max-width:260px;max-height:200px;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}.rq-pic{padding:0;border:0;background:none;cursor:zoom-in;border-radius:8px}.rq-view{position:fixed;inset:0;z-index:96;background:rgba(15,23,42,.85);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));cursor:zoom-out}.rq-view img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}.rq-view-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}.rq-detail h2{margin:0 0 6px;font-size:18px}.rq-detail h3{margin:16px 0 6px;font-size:15px}.rq-detail audio{width:100%;max-width:420px}.rq-quote{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}.rq-detail details{margin-top:8px}.rq-detail summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.rq-detail .tblbox{max-height:320px}html[data-theme="dark"] .fb-scrim{background:rgba(0,0,0,.6)}html[data-theme="dark"] .fb-card{box-shadow:0 0 0 1px var(--line2),0 18px 50px rgba(0,0,0,.6)}html[data-theme="dark"] .fb-card textarea{background:var(--soft);border-color:var(--line2)}
 @media print{.tabs,.scrim,.thmenu,.ibtn,.fb-wrap{display:none!important}body:has(.board) .top,body:has(.board) .foot{display:none!important}.board{border:0;padding:0}.board table.bt{font-size:11.5px;margin-top:10px}.board table.bt th,.board table.bt td{padding:3px 8px}.board .note{font-size:10.5px}.top .seg,.top .btn,nav.side,.noprint{display:none!important}main{max-width:none;padding:0}body{background:#fff}.card,.tile{break-inside:avoid}.tblbox{max-height:none;overflow:visible}}
 `;
 
@@ -1733,9 +1733,13 @@ async function fbRecStart() {
   const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
   try { await ctx.resume(); } catch (e) { /* already running */ }
   const srcNode = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-  proc.onaudioprocess = e => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  const r = { stream, ctx, srcNode, proc, chunks, rate: ctx.sampleRate, t0: Date.now(), peak: 0 };
+  proc.onaudioprocess = e => {
+    const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
+    if (r.peak === 0) for (let i = 0; i < d.length; i += 64) { const v = Math.abs(d[i]); if (v > r.peak) r.peak = v; }
+  };
   srcNode.connect(proc); proc.connect(ctx.destination); // the processor's own output stays silent
-  return { stream, ctx, srcNode, proc, chunks, rate: ctx.sampleRate, t0: Date.now() };
+  return r;
 }
 async function fbRecStop(r) {
   try { r.proc.disconnect(); r.srcNode.disconnect(); } catch (e) { /* already stopped */ }
@@ -1798,6 +1802,17 @@ function fbOpen() {
       return;
     }
     st.timer = setInterval(() => { if (!st.rec) return; if ((Date.now() - st.rec.t0) / 1000 >= FB_LIMITS.voiceSeconds) stopRec(); else paintVoice(); }, 500);
+    // A phone can hand over a microphone that sends nothing (iPhone sometimes leaves the sound paused). A real
+    // microphone always picks up a little sound, so nothing at all after 2 seconds means stop and say so, before she
+    // talks for 2 minutes into nothing.
+    const mine = st.rec;
+    setTimeout(async () => {
+      if (st.rec !== mine || mine.peak > 0) return;
+      st.rec = null; clearInterval(st.timer);
+      try { await fbRecStop(mine); } catch (e) { /* stopped */ }
+      paintVoice(); paintSend();
+      msg('The microphone isn’t sending any sound. Tap Record a voice memo again, or type instead.');
+    }, 2000);
     paintVoice(); paintSend();
   }
   async function stopRec() {
@@ -1856,14 +1871,17 @@ function fbOpen() {
       st.sending = false;
       card.innerHTML = '';
       card.append(...[$$('h2', { id: 'fb-title' }, svgIcon(ICON.check, 20), ' Sent to Mendy'),
-        $$('p', { text: 'Thanks. Mendy got it by email' + (j.parts > 1 ? ' (in ' + j.parts + ' parts, to fit the pictures)' : '') + '.' }),
+        $$('p', { text: j.partsSent && j.partsSent < j.parts ? 'Mendy got part ' + j.partsSent + ' of ' + j.parts + ' by email. The rest didn’t go through (' + (j.partialProblem || 'try the pictures again') + ').' : 'Thanks. Mendy got it by email' + (j.parts > 1 ? ' (in ' + j.parts + ' parts, to fit the pictures)' : '') + '.' }),
         j.transcript ? $$('div', { cls: 'fb-heard' }, $$('b', { text: 'What the voice memo said: ' }), j.transcript) : null,
         j.transcriptProblem ? $$('p', { cls: 'fb-hint', text: 'The voice memo went as a recording; it couldn’t be turned into text this time.' }) : null,
         $$('div', { cls: 'fb-foot' }, $$('button', { type: 'button', cls: 'btn main', onclick: close }, 'Close'))].filter(Boolean));
       const b = card.querySelector('.fb-foot .btn'); if (b) b.focus();
     } catch (e) {
       st.sending = false; paintSend();
-      if (e && e.signedOut) msg('Your Microsoft sign-in ended, so it wasn’t sent. Copy what you wrote, sign in again (reload the page), then send it again.');
+      if (e && (e.signedOut || /sign in again/i.test(String(e.message || '')))) {
+        msg('Your Microsoft sign-in needs renewing, so it wasn’t sent. Copy what you wrote first (signing in again clears this form), then ');
+        msgBox.append($$('a', { href: mkSignInHref(), onclick: () => mkRemember() }, 'sign in again'), '.');
+      } else if (e instanceof TypeError) msg('The connection dropped. It may have gone through anyway, so send it again only if Mendy says he didn’t get it.');
       else msg('It wasn’t sent: ' + ((e && e.message) || 'something went wrong') + '. Try again in a moment.');
     }
   }
@@ -2585,7 +2603,9 @@ RENDER.requests = async box => {
 function paintDetail(box, d) {
   box.innerHTML = '';
   const r = d.request || {}, files = d.files || [];
-  const pic = f => $$('a', { href: rqFile(f), target: '_blank', rel: 'noopener' }, $$('img', { src: rqFile(f), alt: f.name, loading: 'lazy' }));
+  // A picture opens full size on top of this page: a new tab would leave the home-screen app for Safari, which has its own
+  // sign-in.
+  const pic = f => $$('button', { type: 'button', cls: 'rq-pic', 'aria-label': 'Open ' + f.name + ' full size', onclick: () => rqViewer(rqFile(f), f.name) }, $$('img', { src: rqFile(f), alt: f.name, loading: 'lazy' }));
   box.append($$('h2', {}, status(r.kind === 'problem' ? 'need' : 'ok', r.kind === 'problem' ? 'Problem' : 'Feature'), ' ', r.from || ''),
     $$('p', { cls: 'fb-hint', text: [rqWhen(r.sentAt), r.session && r.session.page ? 'on ' + r.session.page.replace(/^#ceo\/?/, '') : '', r.app ? 'web app ' + r.app.version + ', dashboard ' + r.app.dashboard : ''].filter(Boolean).join(' · ') }));
   (d.webLinks || []).forEach((u, i) => box.append($$('a', { cls: 'btn small', href: u, target: '_blank', rel: 'noopener', style: 'margin-right:8px' }, d.webLinks.length > 1 ? 'Open email ' + (i + 1) + ' in Outlook' : 'Open in Outlook', svgIcon(ICON.ext, 14))));
@@ -2621,6 +2641,15 @@ function paintDetail(box, d) {
     $$('details', {}, $$('summary', { text: 'What the server did for this person (' + (r.serverActivity || []).length + ')' }),
       table(r.serverActivity || [], [{ h: 'Time', v: x => x.ts, render: x => when(x.ts), nw: true }, { h: 'What', v: x => [x.event, x.feed || x.day || ''].filter(Boolean).join(' ') }, { h: 'Status', v: x => x.status, r: true }, { h: 'Rows', v: x => x.rows == null ? '' : x.rows, r: true }, { h: 'Time taken', v: x => x.ms, r: true, render: x => (x.ms == null ? '' : x.ms + ' ms') }], { maxH: '300px' })),
     $$('details', {}, $$('summary', { text: 'Device' }), $$('p', { cls: 'fb-hint', style: 'word-break:break-word', text: dev.ua || '' })));
+}
+
+function rqViewer(src, name) {
+  const back = document.activeElement;
+  const close = () => { document.removeEventListener('keydown', key, true); v.remove(); if (back && back.focus) try { back.focus(); } catch (e) { /* gone */ } };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const v = $$('div', { cls: 'rq-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': name, onclick: close },
+    $$('img', { src, alt: name }), $$('button', { type: 'button', cls: 'ibtn rq-view-x', 'aria-label': 'Close' }, svgIcon(ICON.x, 18)));
+  document.body.append(v); document.addEventListener('keydown', key, true); v.querySelector('button').focus();
 }
 
 // ---------- the CEO Dashboard button in LightningStep's top bar ----------

@@ -34,7 +34,9 @@ RENDER.requests = async box => {
 function paintDetail(box, d) {
   box.innerHTML = '';
   const r = d.request || {}, files = d.files || [];
-  const pic = f => $$('a', { href: rqFile(f), target: '_blank', rel: 'noopener' }, $$('img', { src: rqFile(f), alt: f.name, loading: 'lazy' }));
+  // A picture opens full size on top of this page: a new tab would leave the home-screen app for Safari, which has its own
+  // sign-in.
+  const pic = f => $$('button', { type: 'button', cls: 'rq-pic', 'aria-label': 'Open ' + f.name + ' full size', onclick: () => rqViewer(rqFile(f), f.name) }, $$('img', { src: rqFile(f), alt: f.name, loading: 'lazy' }));
   box.append($$('h2', {}, status(r.kind === 'problem' ? 'need' : 'ok', r.kind === 'problem' ? 'Problem' : 'Feature'), ' ', r.from || ''),
     $$('p', { cls: 'fb-hint', text: [rqWhen(r.sentAt), r.session && r.session.page ? 'on ' + r.session.page.replace(/^#ceo\/?/, '') : '', r.app ? 'web app ' + r.app.version + ', dashboard ' + r.app.dashboard : ''].filter(Boolean).join(' · ') }));
   (d.webLinks || []).forEach((u, i) => box.append($$('a', { cls: 'btn small', href: u, target: '_blank', rel: 'noopener', style: 'margin-right:8px' }, d.webLinks.length > 1 ? 'Open email ' + (i + 1) + ' in Outlook' : 'Open in Outlook', svgIcon(ICON.ext, 14))));
@@ -70,4 +72,13 @@ function paintDetail(box, d) {
     $$('details', {}, $$('summary', { text: 'What the server did for this person (' + (r.serverActivity || []).length + ')' }),
       table(r.serverActivity || [], [{ h: 'Time', v: x => x.ts, render: x => when(x.ts), nw: true }, { h: 'What', v: x => [x.event, x.feed || x.day || ''].filter(Boolean).join(' ') }, { h: 'Status', v: x => x.status, r: true }, { h: 'Rows', v: x => x.rows == null ? '' : x.rows, r: true }, { h: 'Time taken', v: x => x.ms, r: true, render: x => (x.ms == null ? '' : x.ms + ' ms') }], { maxH: '300px' })),
     $$('details', {}, $$('summary', { text: 'Device' }), $$('p', { cls: 'fb-hint', style: 'word-break:break-word', text: dev.ua || '' })));
+}
+
+function rqViewer(src, name) {
+  const back = document.activeElement;
+  const close = () => { document.removeEventListener('keydown', key, true); v.remove(); if (back && back.focus) try { back.focus(); } catch (e) { /* gone */ } };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const v = $$('div', { cls: 'rq-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': name, onclick: close },
+    $$('img', { src, alt: name }), $$('button', { type: 'button', cls: 'ibtn rq-view-x', 'aria-label': 'Close' }, svgIcon(ICON.x, 18)));
+  document.body.append(v); document.addEventListener('keydown', key, true); v.querySelector('button').focus();
 }

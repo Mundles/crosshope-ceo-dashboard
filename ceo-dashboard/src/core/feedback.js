@@ -94,9 +94,13 @@ async function fbRecStart() {
   const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
   try { await ctx.resume(); } catch (e) { /* already running */ }
   const srcNode = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
-  proc.onaudioprocess = e => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  const r = { stream, ctx, srcNode, proc, chunks, rate: ctx.sampleRate, t0: Date.now(), peak: 0 };
+  proc.onaudioprocess = e => {
+    const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
+    if (r.peak === 0) for (let i = 0; i < d.length; i += 64) { const v = Math.abs(d[i]); if (v > r.peak) r.peak = v; }
+  };
   srcNode.connect(proc); proc.connect(ctx.destination); // the processor's own output stays silent
-  return { stream, ctx, srcNode, proc, chunks, rate: ctx.sampleRate, t0: Date.now() };
+  return r;
 }
 async function fbRecStop(r) {
   try { r.proc.disconnect(); r.srcNode.disconnect(); } catch (e) { /* already stopped */ }
@@ -159,6 +163,17 @@ function fbOpen() {
       return;
     }
     st.timer = setInterval(() => { if (!st.rec) return; if ((Date.now() - st.rec.t0) / 1000 >= FB_LIMITS.voiceSeconds) stopRec(); else paintVoice(); }, 500);
+    // A phone can hand over a microphone that sends nothing (iPhone sometimes leaves the sound paused). A real
+    // microphone always picks up a little sound, so nothing at all after 2 seconds means stop and say so, before she
+    // talks for 2 minutes into nothing.
+    const mine = st.rec;
+    setTimeout(async () => {
+      if (st.rec !== mine || mine.peak > 0) return;
+      st.rec = null; clearInterval(st.timer);
+      try { await fbRecStop(mine); } catch (e) { /* stopped */ }
+      paintVoice(); paintSend();
+      msg('The microphone isn’t sending any sound. Tap Record a voice memo again, or type instead.');
+    }, 2000);
     paintVoice(); paintSend();
   }
   async function stopRec() {
@@ -217,14 +232,17 @@ function fbOpen() {
       st.sending = false;
       card.innerHTML = '';
       card.append(...[$$('h2', { id: 'fb-title' }, svgIcon(ICON.check, 20), ' Sent to Mendy'),
-        $$('p', { text: 'Thanks. Mendy got it by email' + (j.parts > 1 ? ' (in ' + j.parts + ' parts, to fit the pictures)' : '') + '.' }),
+        $$('p', { text: j.partsSent && j.partsSent < j.parts ? 'Mendy got part ' + j.partsSent + ' of ' + j.parts + ' by email. The rest didn’t go through (' + (j.partialProblem || 'try the pictures again') + ').' : 'Thanks. Mendy got it by email' + (j.parts > 1 ? ' (in ' + j.parts + ' parts, to fit the pictures)' : '') + '.' }),
         j.transcript ? $$('div', { cls: 'fb-heard' }, $$('b', { text: 'What the voice memo said: ' }), j.transcript) : null,
         j.transcriptProblem ? $$('p', { cls: 'fb-hint', text: 'The voice memo went as a recording; it couldn’t be turned into text this time.' }) : null,
         $$('div', { cls: 'fb-foot' }, $$('button', { type: 'button', cls: 'btn main', onclick: close }, 'Close'))].filter(Boolean));
       const b = card.querySelector('.fb-foot .btn'); if (b) b.focus();
     } catch (e) {
       st.sending = false; paintSend();
-      if (e && e.signedOut) msg('Your Microsoft sign-in ended, so it wasn’t sent. Copy what you wrote, sign in again (reload the page), then send it again.');
+      if (e && (e.signedOut || /sign in again/i.test(String(e.message || '')))) {
+        msg('Your Microsoft sign-in needs renewing, so it wasn’t sent. Copy what you wrote first (signing in again clears this form), then ');
+        msgBox.append($$('a', { href: mkSignInHref(), onclick: () => mkRemember() }, 'sign in again'), '.');
+      } else if (e instanceof TypeError) msg('The connection dropped. It may have gone through anyway, so send it again only if Mendy says he didn’t get it.');
       else msg('It wasn’t sent: ' + ((e && e.message) || 'something went wrong') + '. Try again in a moment.');
     }
   }

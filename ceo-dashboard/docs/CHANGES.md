@@ -8,6 +8,7 @@
 - The tour has a stop for the new button.
 - Top bar: with four round buttons, the "Updated" time moves into the Refresh button's tooltip between 761 and 1079 px and on phones under 541 px, the "CEO Dashboard" chip hides up to 1259 px, and phones under 360 px get slightly smaller buttons. Checked at every width from 320 to 1600 px: nothing wraps.
 - Requests page: the voice memo loads as a blob so it plays on iPhone Safari.
+- Review fixes: a microphone that sends no sound stops after 2 seconds with a message (iPhone can hand over a silent one); an ended Microsoft sign-in shows a Sign in again link (reloading doesn't renew it); a dropped connection says it may have gone through; a partly sent request says which part went; long unbroken text wraps on a phone; pictures on the Requests page open full size on top of the page instead of a new tab (which would leave the home-screen app).
 
 ## 0.4.0 (17 Dec 2026): compared with before, Board summary
 - Every tile on Home, Attendance and Census and stays gets an up or down line against the same stretch before (month so far vs the same days last month; a whole month vs the month before; week and day vs 7 days earlier; your own dates vs the same length just before). Stretches that reach today compare finished days only, and say which dates. Year to date has none (no CrossHope history before 2026).
